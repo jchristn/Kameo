@@ -274,11 +274,11 @@ namespace Kameo.Desktop
             Foreground = Palette.Text;
             Grid shell = new Grid { ColumnDefinitions = new ColumnDefinitions("170,*") };
             shell.Children.Add(BuildSidebar(all));
-            Grid main = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto"), Margin = new Thickness(18, 20, 18, 12) };
+            Grid main = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto"), Margin = new Thickness(18, 16, 18, 10) };
             Grid.SetColumn(main, 1);
 
             Grid heading = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-            TextBlock title = Ui.Text(HarnessCatalog.Name(_Harness), 23, weight: FontWeight.SemiBold);
+            TextBlock title = Ui.Text(HarnessCatalog.Name(_Harness), 21, weight: FontWeight.SemiBold);
             title.Name = "HarnessTitle";
             heading.Children.Add(title);
             Button add = Ui.Button("+  Add profile", () => _ = EditAsync(null, CancellationToken.None), true);
@@ -308,15 +308,15 @@ namespace Kameo.Desktop
             _Search = new TextBox { Name = "SearchProfiles", PlaceholderText = "Search profiles by name", Text = search, HorizontalAlignment = HorizontalAlignment.Left };
             _Search.TextChanged += (_, _) => RenderProfiles();
             StackPanel header = Ui.Stack(heading, _Search);
-            header.Spacing = 12; header.Margin = new Thickness(0, 0, 0, 12);
+            header.Spacing = 10; header.Margin = new Thickness(0, 0, 0, 10);
             main.Children.Add(header);
-            _Profiles = new StackPanel { Name = "ProfileCards", Spacing = 10 };
+            _Profiles = new StackPanel { Name = "ProfileCards", Spacing = 8 };
             _Search.Bind(WidthProperty, new Binding("Bounds.Width") { Source = _Profiles, Mode = BindingMode.OneWay });
             ScrollViewer scroll = new ScrollViewer { Content = _Profiles, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Padding = new Thickness(0, 0, 8, 4) };
             Grid.SetRow(scroll, 1); main.Children.Add(scroll);
 
             _Status = Ui.Text("Selection applies to new sessions.", 11, Palette.Muted);
-            _Status.Margin = new Thickness(0, 8, 0, 0);
+            _Status.Margin = new Thickness(0, 6, 0, 0);
             Grid.SetRow(_Status, 2); main.Children.Add(_Status);
             shell.Children.Add(main);
             Content = shell;
@@ -387,85 +387,114 @@ namespace Kameo.Desktop
             if (filtered.Count == 0) _Profiles.Children.Add(Ui.Text("No profiles match your search.", 15, Palette.Muted));
             foreach (Profile profile in filtered)
             {
-                Grid heading = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-                heading.Children.Add(Ui.Text(profile.Name, 16, weight: FontWeight.SemiBold));
-                Border badge = Ui.Badge(profile.IsActive ? "SELECTED" : profile.Kind == CredentialKind.ApiKey ? "API KEY" : "NATIVE LOGIN", profile.IsActive);
-                Grid.SetColumn(badge, 1); heading.Children.Add(badge);
+                // Name, status and badge share one line so a card without usage is two rows tall.
+                Grid heading = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
+                TextBlock name = Ui.Text(profile.Name, 15, weight: FontWeight.SemiBold);
+                name.TextWrapping = TextWrapping.NoWrap; name.TextTrimming = TextTrimming.CharacterEllipsis; name.VerticalAlignment = VerticalAlignment.Center;
+                heading.Children.Add(name);
                 string description = profile.Harness == HarnessKind.Antigravity && profile.Kind == CredentialKind.Native
                     ? profile.HasNativeCredential ? "Google account saved · isolated login" : "Sign in with a Google account · CLI " + AntigravityCompatibility.SupportedVersion + "+"
                     : profile.MuxEndpointsFile.Length > 0 ? "Shared endpoints: " + Path.GetFileName(profile.MuxEndpointsFile)
                     : profile.Kind == CredentialKind.ApiKey ? "API key" : profile.HasNativeCredential ? "Native login saved" : "Sign in or import a login";
-                Button launch = Ui.Button("Launch", () => _ = LaunchProfileAsync(profile.Id, false, CancellationToken.None), true);
+                TextBlock status = Ui.Text(description, 12, Palette.Muted);
+                status.TextWrapping = TextWrapping.NoWrap; status.TextTrimming = TextTrimming.CharacterEllipsis;
+                status.VerticalAlignment = VerticalAlignment.Center; status.Margin = new Thickness(10, 0, 8, 0);
+                ToolTip.SetTip(status, description);
+                Grid.SetColumn(status, 1); heading.Children.Add(status);
+                Border badge = Ui.Badge(profile.IsActive ? "SELECTED" : profile.Kind == CredentialKind.ApiKey ? "API KEY" : "NATIVE LOGIN", profile.IsActive);
+                badge.Padding = new Thickness(7, 2);
+                Grid.SetColumn(badge, 2); heading.Children.Add(badge);
+                Button launch = Compact(Ui.Button("Launch", () => _ = LaunchProfileAsync(profile.Id, false, CancellationToken.None), true));
                 ToolTip.SetTip(launch, "Choose a folder and permission level, then open a terminal with this profile.");
-                Button use = Ui.Button(profile.IsActive ? "Selected" : "Use profile", () => RunAction(() => { _Store.Select(profile.Id); Refresh(); _Changed(); }));
+                Button use = Compact(Ui.Button(profile.IsActive ? "Selected" : "Use profile", () => RunAction(() => { _Store.Select(profile.Id); Refresh(); _Changed(); })));
                 use.IsEnabled = !profile.IsActive;
                 ToolTip.SetTip(use, "Make this the profile that kameo " + HarnessCatalog.Command(profile.Harness) + " and the tray launch.");
-                WrapPanel primary = new WrapPanel { ItemSpacing = 8, LineSpacing = 8 };
+                WrapPanel primary = new WrapPanel { ItemSpacing = 6, LineSpacing = 6 };
                 primary.Children.Add(launch); primary.Children.Add(use);
                 if (profile.Kind == CredentialKind.Native && profile.MuxEndpointsFile.Length == 0 && HarnessCatalog.SupportsNativeLogin(profile.Harness))
                 {
-                    primary.Children.Add(Ui.Button(profile.Harness == HarnessKind.Mux ? "Setup" : "Sign in", () => RunAction(() => _OpenTerminal(new LaunchRequest(profile.Id, true, _Workspace)))));
+                    primary.Children.Add(Compact(Ui.Button(profile.Harness == HarnessKind.Mux ? "Setup" : "Sign in", () => RunAction(() => _OpenTerminal(new LaunchRequest(profile.Id, true, _Workspace))))));
                     primary.Children.Add(ImportButton(profile));
                 }
                 StackPanel manage = Ui.Row(
-                    Ui.IconButton("Edit", "Edit profile", Ui.GearIcon, () => _ = EditAsync(profile.Id, CancellationToken.None)),
-                    Ui.IconButton("Delete", "Delete profile", Ui.TrashIcon, () => _ = DeleteAsync(profile, CancellationToken.None), Palette.Danger));
+                    CompactIcon(Ui.IconButton("Edit", "Edit profile", Ui.GearIcon, () => _ = EditAsync(profile.Id, CancellationToken.None)), launch),
+                    CompactIcon(Ui.IconButton("Delete", "Delete profile", Ui.TrashIcon, () => _ = DeleteAsync(profile, CancellationToken.None), Palette.Danger), launch));
+                manage.Spacing = 6;
                 manage.VerticalAlignment = VerticalAlignment.Top;
                 manage.Margin = new Thickness(8, 0, 0, 0);
                 Grid actions = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
                 actions.Children.Add(primary);
                 Grid.SetColumn(manage, 1); actions.Children.Add(manage);
-                StackPanel card = Ui.Stack(heading, Ui.Text(description, 12, Palette.Muted));
+                StackPanel card = Ui.Stack(heading);
+                card.Spacing = 7;
                 if (UsageService.Supports(profile))
                 {
                     if (_Usage.TryGetValue(profile.Id, out UsageReport? report)) card.Children.Add(BuildUsage(report));
                     else if (_PendingUsage.ContainsKey(profile.Id)) card.Children.Add(Ui.Text("Checking usage...", 12, Palette.Muted));
                 }
                 card.Children.Add(actions);
-                _Profiles.Children.Add(Ui.Card(card));
+                Border border = Ui.Card(card);
+                border.Padding = new Thickness(12, 10);
+                _Profiles.Children.Add(border);
             }
+        }
+
+        // Card buttons are slightly smaller than dialog buttons so several profiles fit without maximizing.
+        private static Button Compact(Button button)
+        {
+            button.Padding = new Thickness(10, 4);
+            button.FontSize = 13;
+            return button;
+        }
+
+        // Icon and text heights differ by font, so icons follow the Launch button to keep one row height on every platform.
+        private static Button CompactIcon(Button button, Button match)
+        {
+            button.Padding = new Thickness(8, 4);
+            button.Bind(HeightProperty, new Binding("Bounds.Height") { Source = match, Mode = BindingMode.OneWay });
+            return button;
         }
 
         private static Control BuildUsage(UsageReport report)
         {
             DateTimeOffset now = DateTimeOffset.UtcNow;
-            StackPanel panel = new StackPanel { Name = "Usage", Spacing = 18 };
-            if (report.Status == UsageStatus.Available)
+            StackPanel panel = new StackPanel { Name = "Usage", Spacing = 5, Margin = new Thickness(0, 4, 0, 4) };
+            string account = UsageFormat.Account(report);
+            bool wrongAccount = UsageFormat.WrongAccount(report);
+            List<string> parts = new[] { report.Plan, report.Detail, UsageFormat.Observed(report, now) }.Where(part => part.Length > 0).ToList();
+            if (account.Length > 0 && !wrongAccount) parts.Add(account);
+            if (parts.Count > 0) panel.Children.Add(Ui.Text(string.Join(" · ", parts), 12, Palette.Muted));
+            if (report.Status == UsageStatus.Available && report.Windows.Count > 0)
             {
-                foreach (UsageWindow window in report.Windows)
+                // One line per window, in a shared grid so labels, bars and amounts align across windows.
+                Grid windows = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), RowSpacing = 5 };
+                for (int index = 0; index < report.Windows.Count; index++)
                 {
-                    Grid caption = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-                    caption.Children.Add(Ui.Text(window.Label, 13, weight: FontWeight.SemiBold));
-                    string reset = UsageFormat.Reset(window.ResetsAt, now);
-                    TextBlock amount = Ui.Text(UsageFormat.Percent(window.UsedPercent) + " used" + (reset.Length > 0 ? " · " + reset : ""), 12, Palette.Muted);
-                    amount.TextWrapping = TextWrapping.NoWrap;
-                    amount.VerticalAlignment = VerticalAlignment.Center;
-                    Grid.SetColumn(amount, 1); caption.Children.Add(amount);
+                    UsageWindow window = report.Windows[index];
+                    windows.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+                    TextBlock label = Ui.Text(window.Label, 12, weight: FontWeight.SemiBold);
+                    label.TextWrapping = TextWrapping.NoWrap; label.VerticalAlignment = VerticalAlignment.Center; label.Margin = new Thickness(0, 0, 10, 0);
+                    Grid.SetRow(label, index); windows.Children.Add(label);
                     ProgressBar bar = new ProgressBar
                     {
-                        Minimum = 0, Maximum = 100, Value = Math.Clamp(window.UsedPercent, 0, 100), Height = 8, MinHeight = 8,
-                        CornerRadius = new CornerRadius(4), HorizontalAlignment = HorizontalAlignment.Stretch,
+                        Minimum = 0, Maximum = 100, Value = Math.Clamp(window.UsedPercent, 0, 100), Height = 6, MinHeight = 6, MinWidth = 60,
+                        CornerRadius = new CornerRadius(3), HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Center,
                         Foreground = window.UsedPercent >= 90 ? Palette.Danger : Palette.Accent, Background = Palette.Border
                     };
-                    StackPanel row = new StackPanel { Spacing = 8 };
-                    row.Children.Add(caption);
-                    row.Children.Add(bar);
-                    panel.Children.Add(row);
+                    Grid.SetRow(bar, index); Grid.SetColumn(bar, 1); windows.Children.Add(bar);
+                    string reset = UsageFormat.Reset(window.ResetsAt, now);
+                    TextBlock amount = Ui.Text(UsageFormat.Percent(window.UsedPercent) + " used" + (reset.Length > 0 ? " · " + reset : ""), 12, Palette.Muted);
+                    amount.TextWrapping = TextWrapping.NoWrap; amount.VerticalAlignment = VerticalAlignment.Center; amount.Margin = new Thickness(10, 0, 0, 0);
+                    Grid.SetRow(amount, index); Grid.SetColumn(amount, 2); windows.Children.Add(amount);
                 }
+                panel.Children.Add(windows);
             }
-            string summary = string.Join(" · ", new[] { report.Plan, report.Detail, UsageFormat.Observed(report, now) }.Where(part => part.Length > 0));
-            if (summary.Length > 0) panel.Children.Add(Ui.Text(summary, 12, Palette.Muted));
-            string account = UsageFormat.Account(report);
-            if (account.Length > 0) panel.Children.Add(Ui.Text(account, 12, UsageFormat.WrongAccount(report) ? Palette.Danger : Palette.Muted));
+            if (wrongAccount) panel.Children.Add(Ui.Text(account, 12, Palette.Danger));
             string ends = UsageFormat.SignInEnds(report, now);
             if (ends.Length > 0) panel.Children.Add(Ui.Text(ends, 12, Palette.Danger));
             if (report.Message.Length > 0)
                 panel.Children.Add(Ui.Text(report.Message, 12, report.Status is UsageStatus.Unavailable or UsageStatus.Expired ? Palette.Danger : Palette.Muted));
-            return new Border
-            {
-                Background = Palette.Background, BorderBrush = Palette.Border, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6),
-                Padding = new Thickness(16, 14), Margin = new Thickness(0, 8, 0, 8), Child = panel
-            };
+            return panel;
         }
 
         private Control ImportButton(Profile profile)
@@ -481,7 +510,7 @@ namespace Kameo.Desktop
             TextBlock label = new TextBlock { Text = "Import", VerticalAlignment = VerticalAlignment.Center };
             PathIcon chevron = new PathIcon { Data = StreamGeometry.Parse(Ui.ChevronIcon), Width = 9, Height = 9, VerticalAlignment = VerticalAlignment.Center };
             StackPanel content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { label, chevron } };
-            Button import = new Button { Content = content, Flyout = menu, Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand) };
+            Button import = new Button { Content = content, Flyout = menu, Padding = new Thickness(10, 4), FontSize = 13, Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand) };
             Avalonia.Automation.AutomationProperties.SetName(import, "Import");
             ToolTip.SetTip(import, "Copy an existing login into this profile, from this computer's current login or a native credential file.");
             return import;
