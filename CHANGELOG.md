@@ -4,6 +4,10 @@ All notable changes to Kameo are recorded here. Versions follow [Semantic Versio
 
 ## [Unreleased]
 
+## [0.2.5] - 2026-11-29
+
+Alpha. Compact profile cards.
+
 - Desktop: profile cards are more compact, so three or four profiles fit in the default window. The name, login status and badge share one line, each usage window is a single row with its bar, the plan and account details share one line, and card buttons are slightly smaller.
 
 ## [0.2.4] - 2026-11-28
