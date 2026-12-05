@@ -82,12 +82,11 @@ namespace Kameo.Desktop
             Menu.Add(NativeMenus.Item("Quit Kameo", _Quit));
         }
 
-        /// <summary>The tray's version line, such as "Kameo 0.2.5 alpha".</summary>
-        /// <returns>The product name, version, and release stage.</returns>
+        /// <summary>The tray's version line, such as "Kameo v0.2.5".</summary>
+        /// <returns>The product name and version.</returns>
         internal static string VersionLine()
         {
-            string line = "Kameo " + ProductInfo.Version;
-            return ProductInfo.Stage.Length == 0 ? line : line + " " + ProductInfo.Stage;
+            return "Kameo v" + ProductInfo.Version;
         }
 
         private void ShowAbout()

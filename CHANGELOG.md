@@ -9,7 +9,7 @@ All notable changes to Kameo are recorded here. Versions follow [Semantic Versio
 Alpha. Compact profile cards.
 
 - Desktop: profile cards are more compact, so three or four profiles fit in the default window. The name, login status and badge share one line, each usage window is a single row with its bar, the plan and account details share one line, and card buttons are slightly smaller.
-- Desktop: the tray menu opens with the running version, such as `Kameo 0.2.5 alpha`, like the Mux and Armada trays.
+- Desktop: the tray menu opens with the running version, such as `Kameo v0.2.5`, like the Mux and Armada trays.
 
 ## [0.2.4] - 2026-11-28
 
