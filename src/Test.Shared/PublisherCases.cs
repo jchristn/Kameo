@@ -60,6 +60,8 @@ namespace Test.Shared
             Fixture.Check(manifest.Project.Identifier == "ai.latticetech.kameo", "Identifier must be ai.latticetech.kameo.");
             Fixture.Check(manifest.Project.Publisher == "Lattice AI, LLC" && manifest.Project.PublisherUrl == "https://latticetech.ai", "Publisher must be Lattice AI, LLC.");
             Fixture.Check(manifest.Agent.Label == "ai.latticetech.kameo.agent" && manifest.Agent.WindowsName == "Kameo Agent", "Agent identifiers are wrong.");
+            Fixture.Check(Kameo.Core.StartupRegistration.InstallerIdentifier == manifest.Project.Identifier && Kameo.Core.StartupRegistration.InstallerLabel == manifest.Agent.Label
+                && Kameo.Core.StartupRegistration.InstallerWindowsName == manifest.Agent.WindowsName, "The tray's installer startup detection does not match publisher.json.");
             foreach (string rid in new[] { "win-x64", "win-arm64", "osx-x64", "osx-arm64", "linux-x64", "linux-arm64" })
                 Fixture.Check(manifest.Runtimes.Contains(rid), "Runtime matrix is missing " + rid + ".");
             Fixture.Check(!manifest.Signing.Windows.IsConfigured && !manifest.Signing.Macos.IsConfigured, "Signing must stay off by policy.");

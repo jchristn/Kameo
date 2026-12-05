@@ -176,6 +176,22 @@ namespace Test.Desktop
                     NativeMenu menu = NativeMenu.GetMenu(window) ?? throw new InvalidOperationException("Native menu missing.");
                     Check(menu.Items.OfType<NativeMenuItem>().Select(item => item.Header).SequenceEqual(new[] { "File", "Edit", "Profiles", "View", "Window", "Help" }), "Native menu sections missing.");
                 });
+                Add("HelpMenuBarOpensProjectLinks", (_, store) =>
+                {
+                    List<string> opened = new List<string>();
+                    MainWindow window = new MainWindow(store, () => { }, () => { }, _ => Task.FromResult<string?>(store.Root), _ => { }, open: opened.Add);
+                    try
+                    {
+                        NativeMenu help = NativeMenu.GetMenu(window)!.Items.OfType<NativeMenuItem>().Single(item => item.Header == "Help").Menu!;
+                        List<string> expected = new List<string> { "Kameo on GitHub", "Changelog", "Report an Issue...", "Join the Discord Server", "Open Data Folder" };
+                        if (!OperatingSystem.IsMacOS()) expected.Add("About Kameo");
+                        Check(help.Items.OfType<NativeMenuItem>().Where(item => item is not NativeMenuItemSeparator).Select(item => item.Header).SequenceEqual(expected), "The Help menu items or their order changed.");
+                        foreach (string header in expected.Take(5)) Click(help.Items.OfType<NativeMenuItem>().Single(item => item.Header == header));
+                        Check(opened.SequenceEqual(new[] { ProductInfo.RepositoryUrl, ProductInfo.ChangelogUrl, ProductInfo.IssuesUrl, ProductInfo.DiscordUrl, store.Root }), "Help opened the wrong links: " + string.Join(", ", opened));
+                        Check(ProductInfo.DiscordUrl == "https://discord.gg/tRAN8HgvK5" && ProductInfo.RepositoryUrl == "https://github.com/jchristn/Kameo", "Product links changed.");
+                    }
+                    finally { window.Close(); }
+                });
                 Add("SearchWidthTracksCardsWithScrollingAndResize", (window, store) =>
                 {
                     void Verify()
@@ -234,7 +250,7 @@ namespace Test.Desktop
                     int shown = 0; int quits = 0;
                     try
                     {
-                        TrayMenu tray = new TrayMenu(store, window, () => { shown++; window.Show(); }, () => quits++);
+                        TrayMenu tray = new TrayMenu(store, window, () => { shown++; window.Show(); }, () => quits++, startup: new LoginStartup(null, null, null, null, store.Root));
                         tray.Refresh();
                         NativeMenu menu = tray.Menu;
                         NativeMenuItem Top(string header) => menu.Items.OfType<NativeMenuItem>().Single(item => item.Header == header);
@@ -300,6 +316,84 @@ namespace Test.Desktop
                             Check(((NativeMenuItem)Top(HarnessCatalog.Name(harness)).Menu!.Items[0]).Header == "No profiles yet", "Deleted profiles remain in the tray.");
                         }
                         Click(Top("Quit Kameo")); Check(quits == 1, "Tray Quit did not quit.");
+                    }
+                    finally { window.Close(); }
+                });
+                Add("TrayOffersHelpAddProfileAndQuitInOrder", (_, store) =>
+                {
+                    List<string> opened = new List<string>();
+                    MainWindow window = new MainWindow(store, () => { }, () => { }, _ => Task.FromResult<string?>(store.Root), _ => { });
+                    int shown = 0;
+                    try
+                    {
+                        string home = Path.Combine(store.Root, "home"); string system = Path.Combine(store.Root, "system");
+                        string exe = Path.Combine(store.Root, "Kameo.Desktop"); File.WriteAllText(exe, "synthetic");
+                        TrayMenu tray = new TrayMenu(store, window, () => { shown++; window.Show(); }, () => { }, opened.Add, new LoginStartup("macos", home, system, exe, store.Root));
+                        tray.Refresh();
+                        NativeMenu menu = tray.Menu;
+                        NativeMenuItem Top(string header) => menu.Items.OfType<NativeMenuItem>().Single(item => item.Header == header);
+                        List<string?> headers = menu.Items.OfType<NativeMenuItem>().Where(item => item is not NativeMenuItemSeparator).Select(item => item.Header).ToList();
+                        List<string> expected = new List<string> { TrayMenu.VersionLine(), "About Kameo", "Manage Profiles..." };
+                        expected.AddRange(HarnessCatalog.All.Select(HarnessCatalog.Name));
+                        expected.AddRange(new[] { "Add Profile...", "Start at Login", "Help", "Quit Kameo" });
+                        Check(headers.SequenceEqual(expected), "Tray order changed: " + string.Join(", ", headers));
+                        Check(menu.Items[menu.Items.Count - 2] is NativeMenuItemSeparator, "Quit Kameo needs a separator above it.");
+                        NativeMenu help = Top("Help").Menu!;
+                        Check(help.Items.OfType<NativeMenuItem>().Where(item => item is not NativeMenuItemSeparator).Select(item => item.Header)
+                            .SequenceEqual(new[] { "Kameo on GitHub", "Changelog", "Report an Issue...", "Join the Discord Server", "Open Data Folder" }), "The tray Help items or their order changed.");
+                        Check(help.Items[4] is NativeMenuItemSeparator, "Open Data Folder should be set apart from the links.");
+                        foreach (NativeMenuItem item in help.Items.OfType<NativeMenuItem>().Where(item => item is not NativeMenuItemSeparator)) Click(item);
+                        Check(opened.SequenceEqual(new[] { ProductInfo.RepositoryUrl, ProductInfo.ChangelogUrl, ProductInfo.IssuesUrl, ProductInfo.DiscordUrl, store.Root }), "Tray Help opened the wrong links: " + string.Join(", ", opened));
+                        Check(shown == 0, "Opening a Help link should not show the manager.");
+                        Click(Top("Add Profile..."));
+                        ProfileEditor editor = window.OwnedWindows.OfType<ProfileEditor>().Single();
+                        Check(shown == 1 && editor.IsVisible, "Add Profile... should show the manager with a new profile editor.");
+                        editor.Close(); Dispatcher.UIThread.RunJobs();
+                        TrayMenu failing = new TrayMenu(store, window, () => { shown++; window.Show(); }, () => { }, _ => throw new System.ComponentModel.Win32Exception(2), new LoginStartup(null, null, null, null, store.Root));
+                        failing.Refresh();
+                        Check(!failing.Menu.Items.OfType<NativeMenuItem>().Any(item => item.Header!.StartsWith("Start at Login", StringComparison.Ordinal)), "Start at Login should be hidden where it is not supported.");
+                        Click(failing.Menu.Items.OfType<NativeMenuItem>().Single(item => item.Header == "Help").Menu!.Items.OfType<NativeMenuItem>().First());
+                        Check(shown == 2 && Text(window).Contains("Could not open " + ProductInfo.RepositoryUrl, StringComparison.Ordinal), "A link that cannot open should be reported in the manager.");
+                    }
+                    finally { window.Close(); }
+                });
+                Add("TrayStartAtLoginTogglesTheUserEntry", (_, store) =>
+                {
+                    MainWindow window = new MainWindow(store, () => { }, () => { }, _ => Task.FromResult<string?>(store.Root), _ => { });
+                    try
+                    {
+                        string home = Path.Combine(store.Root, "home"); string system = Path.Combine(store.Root, "system");
+                        string exe = Path.Combine(store.Root, "Kameo.Desktop"); File.WriteAllText(exe, "synthetic");
+                        TrayMenu tray = new TrayMenu(store, window, () => window.Show(), () => { }, _ => { }, new LoginStartup("macos", home, system, exe, store.Root));
+                        tray.Refresh();
+                        NativeMenuItem Startup() => tray.Menu.Items.OfType<NativeMenuItem>().Single(item => item.Header!.StartsWith("Start at Login", StringComparison.Ordinal));
+                        string entry = StartupRegistration.RegistrationPath("macos", home);
+                        Check(Startup().ToggleType == MenuItemToggleType.CheckBox && !Startup().IsChecked && Startup().IsEnabled && !File.Exists(entry), "Start at Login should start unticked.");
+                        Click(Startup());
+                        Check(File.Exists(entry) && File.ReadAllText(entry).Contains(exe, StringComparison.Ordinal) && Startup().IsChecked, "Turning on Start at Login did not write the user entry.");
+                        Click(Startup());
+                        Check(!File.Exists(entry) && !Startup().IsChecked, "Turning off Start at Login did not remove the user entry.");
+                        string installer = StartupRegistration.InstallerRegistrationPath("macos", system)!;
+                        Directory.CreateDirectory(Path.GetDirectoryName(installer)!); File.WriteAllText(installer, "<plist/>");
+                        tray.Refresh();
+                        Check(Startup().Header == "Start at Login (set by installer)" && Startup().IsChecked && !Startup().IsEnabled, "An installer's registration should show ticked and unchangeable.");
+                        Check(!File.Exists(entry), "An installer's registration must not add a second, per-user entry.");
+                    }
+                    finally { window.Close(); }
+                });
+                Add("MenuNamesKeepUnderscores", (_, store) =>
+                {
+                    Profile profile = store.Create(new Profile { Harness = HarnessKind.Claude, Name = "api_dev", Kind = CredentialKind.ApiKey, ApiKey = "synthetic" });
+                    store.Select(profile.Id);
+                    MainWindow window = new MainWindow(store, () => { }, () => { }, _ => Task.FromResult<string?>(store.Root), _ => { });
+                    try
+                    {
+                        TrayMenu tray = new TrayMenu(store, window, () => { }, () => { }, _ => { }, new LoginStartup(null, null, null, null, store.Root));
+                        tray.Refresh();
+                        NativeMenu claude = tray.Menu.Items.OfType<NativeMenuItem>().Single(item => item.Header == HarnessCatalog.Name(HarnessKind.Claude)).Menu!;
+                        Check(claude.Items.OfType<NativeMenuItem>().Any(item => item.Header == "api__dev"), "The tray should double underscores so native menus show them.");
+                        window.Refresh();
+                        Check(HarnessMenu(window, HarnessKind.Claude).Items.OfType<NativeMenuItem>().Any(item => item.Header == "Launch api__dev..."), "The Profiles menu should double underscores so native menus show them.");
                     }
                     finally { window.Close(); }
                 });

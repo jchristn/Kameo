@@ -17,7 +17,7 @@ Built with C#, .NET 10, and Avalonia for Windows, macOS, Linux, WSL, and WSL2. I
 - Shared Mux endpoints files: choose one JSON file for multiple profiles and pick up source changes at the next launch.
 - Plan usage for Claude Code and Codex native logins: each login's 5-hour, weekly, and model limits with reset times, checked when you open the harness and refreshed automatically every 15 minutes. **Launch lowest usage** starts the login with the most headroom, and `kameo usage` prints the same in a terminal or as JSON.
 - A launch dialog for choosing the folder and permission level, including each harness's skip-permissions or YOLO mode.
-- A tray menu with a submenu per profile (**Launch...**, **Use as default**), **Lowest usage...** for Claude Code and Codex, About, and the running version, plus search, launch-folder selection, and a compact desktop manager.
+- A tray menu with a submenu per profile (**Launch...**, **Use as default**), **Lowest usage...** for Claude Code and Codex, **Add Profile...**, **Start at Login**, a **Help** submenu (GitHub, changelog, issue reporting, the [Discord server](https://discord.gg/tRAN8HgvK5), and the data folder), About, and the running version, plus search, launch-folder selection, and a compact desktop manager.
 - 16 palettes with coordinated light and dark backgrounds, panels, and accents: Fern, Ocean, Iris, Amber, Rose, Graphite, Seafoam, Lagoon, Cobalt, Lavender, Coral, Sand, Espresso, Midnight, Paper, and Nord.
 - Native macOS application menus, including About, Edit, Profiles, View, Window, and Quit. Profiles submenus launch the selected account in your saved folder or a folder chosen for that session.
 - Palette-aware About and two-second startup splash screens with the project logo and GitHub link. Background tray startup stays unobtrusive.
@@ -89,7 +89,7 @@ The build writes the CLI to `artifacts/cli/` and the desktop to `artifacts/deskt
 
 Linux needs a graphical desktop with X11 or an appropriate compatibility layer, fontconfig, and a terminal such as `xterm`, `gnome-terminal`, or `konsole`. Tray support depends on the desktop's StatusNotifier/AppIndicator support. The manager remains available without a tray host; closing its window on Linux exits Kameo. On Windows and macOS, closing the manager keeps Kameo in the tray. Quit from the tray or native application menu.
 
-Once Kameo opens, [add your first profile](#add-your-first-profile), select it, and launch your harness. To enable automatic startup, run `scripts\windows\run-at-startup.bat` on Windows or `./scripts/<platform>/run-at-startup.sh` on macOS, Linux, WSL, or WSL2, replacing `<platform>` with the directory name from the table. This is optional and applies only to your user account.
+Once Kameo opens, [add your first profile](#add-your-first-profile), select it, and launch your harness. To enable automatic startup, run `scripts\windows\run-at-startup.bat` on Windows or `./scripts/<platform>/run-at-startup.sh` on macOS, Linux, WSL, or WSL2, replacing `<platform>` with the directory name from the table. This is optional and applies only to your user account. On Windows, macOS, and Linux you can also tick **Start at Login** in the tray, which writes and removes the same per-user entry. When an installer already starts Kameo at login, the tray shows **Start at Login (set by installer)**, ticked; uninstalling removes that registration.
 
 ### Windows and WSL
 
@@ -142,6 +142,8 @@ Remove any Kameo `PATH` entries, aliases, shortcuts, or symlinks you added manua
 5. Click **Use profile**, or **Use as default** in the tray, to make it the selected profile, which `kameo claude`, `kameo codex`, and the other terminal commands use. The first profile for a harness is selected automatically.
 
    In the tray, each harness lists its profiles, with a tick on the selected one. Each profile opens a submenu with **Launch...** and **Use as default**. Claude Code and Codex with two or more native logins also have **Lowest usage...** at the top, which opens the launch dialog for the login with the most headroom. Tray launches show only the dialog, not the manager window. Canceling the dialog starts nothing and saves nothing.
+
+   The tray also has **Manage Profiles...** and **Add Profile...**, which open the manager; **Start at Login**; and **Help**, with **Kameo on GitHub**, **Changelog**, **Report an Issue...**, **Join the Discord Server**, and **Open Data Folder**. The manager's **Help** menu has the same items.
 
 The executable field accepts an executable name, absolute native executable path, or JavaScript entry point. On Windows, standard npm `.cmd` shims are resolved to their JavaScript entry points and launched with Node.js. Arbitrary batch files are rejected, so harness arguments never pass through `cmd.exe` inside Kameo.
 

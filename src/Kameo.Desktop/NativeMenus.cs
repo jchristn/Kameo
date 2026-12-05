@@ -14,6 +14,9 @@ namespace Kameo.Desktop
             return item;
         }
 
+        // Native menus treat "_" as an access-key marker and drop it; doubling it shows a name such as "api_dev" as typed.
+        internal static string Escape(string header) => header.Replace("_", "__", StringComparison.Ordinal);
+
         internal static NativeMenuItem Submenu(string label, params NativeMenuItemBase[] items)
         {
             NativeMenu menu = new NativeMenu();

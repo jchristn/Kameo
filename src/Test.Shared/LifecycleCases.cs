@@ -34,6 +34,26 @@ namespace Test.Shared
                     Fixture.Check(!File.ReadAllText(bash).Contains("BEGIN KAMEO", StringComparison.Ordinal), "Managed block was not removed.");
                 }));
             }
+            cases.Add(KameoSuites.Case("Lifecycle", "StartupStateAndInstallerDetection", fixture =>
+            {
+                string exe = Path.Combine(fixture.Root, "Kameo.Desktop"); File.WriteAllText(exe, "test");
+                string system = Path.Combine(fixture.Root, "system");
+                foreach (string platform in new[] { "macos", "linux" })
+                {
+                    Fixture.Check(!StartupRegistration.IsInstalled(platform, fixture.Root), "Startup reported before it was installed.");
+                    StartupRegistration.Install(platform, exe, fixture.Root, fixture.Root);
+                    Fixture.Check(StartupRegistration.IsInstalled(platform, fixture.Root), "Installed startup was not detected.");
+                    StartupRegistration.Remove(platform, fixture.Root);
+                    Fixture.Check(!StartupRegistration.IsInstallerManaged(platform, system), "Installer startup reported without its file.");
+                    string installer = StartupRegistration.InstallerRegistrationPath(platform, system)!;
+                    Directory.CreateDirectory(Path.GetDirectoryName(installer)!); File.WriteAllText(installer, "test");
+                    Fixture.Check(StartupRegistration.IsInstallerManaged(platform, system), "Installer startup was not detected.");
+                }
+                Fixture.Check(StartupRegistration.InstallerRegistrationPath("macos", system) == Path.Combine(system, "Library", "LaunchAgents", "ai.latticetech.kameo.agent.plist"), "The .pkg LaunchAgent path is wrong.");
+                Fixture.Check(StartupRegistration.InstallerRegistrationPath("linux", system) == Path.Combine(system, "etc", "xdg", "autostart", "ai.latticetech.kameo.desktop"), "The Linux package autostart path is wrong.");
+                Fixture.Check(!StartupRegistration.IsInstallerManaged("windows", system) && StartupRegistration.InstallerRegistrationPath("windows", system) == null, "Windows installer startup lives in the registry.");
+                Fixture.Check(!StartupRegistration.IsInstallerManaged("wsl", system), "WSL has no installer startup.");
+            }));
             cases.Add(KameoSuites.Case("Lifecycle", "StartupMissingBuildRejected", fixture => Fixture.Throws<FileNotFoundException>(() => StartupRegistration.Install("macos", Path.Combine(fixture.Root, "missing"), fixture.Root, fixture.Root))));
             cases.Add(KameoSuites.Case("Lifecycle", "UnsupportedStartupPlatform", fixture => Fixture.Throws<ArgumentException>(() => StartupRegistration.RegistrationPath("unsupported", fixture.Root))));
             cases.Add(KameoSuites.Case("Lifecycle", "DesktopSingleInstance", fixture =>

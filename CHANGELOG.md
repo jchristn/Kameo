@@ -10,6 +10,10 @@ Alpha. Compact profile cards.
 
 - Desktop: profile cards are more compact, so three or four profiles fit in the default window. The name, login status and badge share one line, each usage window is a single row with its bar, the plan and account details share one line, and card buttons are slightly smaller.
 - Desktop: the tray menu opens with the running version, such as `Kameo v0.2.5`, like the Mux and Armada trays.
+- Desktop: the tray menu is reorganized to match Kameo's sibling apps: the version, **About Kameo** and **Manage Profiles...**, the harness submenus, **Add Profile...**, **Start at Login**, a **Help** submenu, and **Quit Kameo**.
+- Desktop: **Help** in the tray and the manager's menu bar opens **Kameo on GitHub**, the **Changelog**, **Report an Issue...**, **Join the Discord Server** (https://discord.gg/tRAN8HgvK5), and **Open Data Folder**.
+- Desktop: **Start at Login** in the tray on Windows, macOS, and Linux adds or removes the same per-user entry as the `run-at-startup` scripts. When an installer already starts Kameo at login, it shows **Start at Login (set by installer)**, ticked and unchangeable, instead of adding a second entry.
+- Desktop: profile names containing `_`, such as `api_dev`, now show the underscore in the tray and Profiles menus.
 
 ## [0.2.4] - 2026-11-28
 

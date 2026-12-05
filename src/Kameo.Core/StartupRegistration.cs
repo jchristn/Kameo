@@ -2,14 +2,25 @@ namespace Kameo.Core
 {
     using System;
     using System.IO;
+    using System.Runtime.Versioning;
     using System.Security;
     using System.Text;
+    using Microsoft.Win32;
 
     /// <summary>Per-user startup registration for source builds. Does not require administrative privileges.</summary>
     public static class StartupRegistration
     {
         private const string BeginMarker = "# BEGIN KAMEO STARTUP";
         private const string EndMarker = "# END KAMEO STARTUP";
+
+        /// <summary>The reverse-DNS identifier the installers use, matching <c>project.identifier</c> in publisher.json.</summary>
+        public const string InstallerIdentifier = "ai.latticetech.kameo";
+
+        /// <summary>The macOS LaunchAgent label the .pkg installs, matching <c>agent.label</c> in publisher.json.</summary>
+        public const string InstallerLabel = InstallerIdentifier + ".agent";
+
+        /// <summary>The Windows Run value the setup program writes, matching <c>agent.windowsName</c> in publisher.json.</summary>
+        public const string InstallerWindowsName = "Kameo Agent";
 
         /// <summary>Registers the supplied desktop executable for the user's next desktop or WSL shell login.</summary>
         public static void Install(string platform, string executable, string root, string? userHome = null)
@@ -61,6 +72,57 @@ namespace Kameo.Core
                 }
         }
 
+        /// <summary>Whether Kameo's per-user startup entry exists.</summary>
+        /// <param name="platform">windows, macos, linux, wsl, or wsl2.</param>
+        /// <param name="userHome">The user's home directory, or null for the current user.</param>
+        /// <returns>True when the entry exists.</returns>
+        public static bool IsInstalled(string platform, string? userHome = null)
+        {
+            string home = userHome ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            return File.Exists(RegistrationPath(platform, home));
+        }
+
+        /// <summary>
+        /// Whether an installer registered Kameo to start at login: the macOS .pkg LaunchAgent, the Linux package's autostart
+        /// entry, or the Windows setup program's Run value. That registration is machine-wide and is removed by uninstalling.
+        /// </summary>
+        /// <param name="platform">windows, macos, or linux. Other platforms return false.</param>
+        /// <param name="systemRoot">The file system root to search, or null for the real system (and, on Windows, the registry).</param>
+        /// <returns>True when an installer's startup registration exists.</returns>
+        public static bool IsInstallerManaged(string platform, string? systemRoot = null)
+        {
+            if (platform == "windows") return systemRoot == null && OperatingSystem.IsWindows() && WindowsRunValueExists();
+            string? path = InstallerRegistrationPath(platform, systemRoot ?? "/");
+            return path != null && File.Exists(path);
+        }
+
+        /// <summary>The file an installer writes to start Kameo at login, or null where the installer uses the registry or none.</summary>
+        /// <param name="platform">macos or linux.</param>
+        /// <param name="systemRoot">The file system root.</param>
+        /// <returns>The path, or null.</returns>
+        public static string? InstallerRegistrationPath(string platform, string systemRoot) => platform switch
+        {
+            "macos" => Path.Combine(systemRoot, "Library", "LaunchAgents", InstallerLabel + ".plist"),
+            "linux" => Path.Combine(systemRoot, "etc", "xdg", "autostart", InstallerIdentifier + ".desktop"),
+            _ => null
+        };
+
+        /// <summary>The startup platform of a desktop process: windows, macos, or linux. Null under WSL, where startup needs a shell.</summary>
+        /// <returns>The platform name, or null.</returns>
+        public static string? DesktopPlatform()
+        {
+            if (OperatingSystem.IsWindows()) return "windows";
+            if (OperatingSystem.IsMacOS()) return "macos";
+            if (!OperatingSystem.IsLinux()) return null;
+            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WSL_DISTRO_NAME"))) return null;
+            try
+            {
+                if (File.Exists("/proc/version") && File.ReadAllText("/proc/version").Contains("microsoft", StringComparison.OrdinalIgnoreCase)) return null;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+            return "linux";
+        }
+
         /// <summary>Returns the per-user registration path, useful for diagnostics.</summary>
         public static string RegistrationPath(string platform, string home) => platform switch
         {
@@ -70,6 +132,22 @@ namespace Kameo.Core
             "wsl" or "wsl2" => Path.Combine(home, ".config", "kameo", "startup.sh"),
             _ => throw new ArgumentException("Unsupported startup platform.", nameof(platform))
         };
+
+        [SupportedOSPlatform("windows")]
+        private static bool WindowsRunValueExists()
+        {
+            foreach (RegistryView view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
+            {
+                try
+                {
+                    using RegistryKey root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view);
+                    using RegistryKey? run = root.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Run");
+                    if (run?.GetValue(InstallerWindowsName) != null) return true;
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
+            }
+            return false;
+        }
 
         private static void WriteConfig(string path, string content)
         {

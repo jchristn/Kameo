@@ -21,6 +21,18 @@ namespace Kameo.Core
         /// <summary>The release stage shown beside the version, <c>alpha</c> for every 0.x release. Never null.</summary>
         public static string Stage => _Version.StartsWith("0.", StringComparison.Ordinal) ? "alpha" : "";
 
+        /// <summary>The GitHub repository, opened from the About window and the Help menus.</summary>
+        public const string RepositoryUrl = "https://github.com/jchristn/Kameo";
+
+        /// <summary>The changelog on GitHub.</summary>
+        public const string ChangelogUrl = RepositoryUrl + "/blob/main/CHANGELOG.md";
+
+        /// <summary>The page that opens a new GitHub issue.</summary>
+        public const string IssuesUrl = RepositoryUrl + "/issues/new";
+
+        /// <summary>The community Discord server invitation.</summary>
+        public const string DiscordUrl = "https://discord.gg/tRAN8HgvK5";
+
         private static string ReadVersion()
         {
             Version? version = typeof(ProductInfo).Assembly.GetName().Version;

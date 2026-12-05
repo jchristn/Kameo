@@ -33,7 +33,7 @@ namespace Kameo.Desktop
             version.HorizontalAlignment = HorizontalAlignment.Center;
             HyperlinkButton repository = new HyperlinkButton
             {
-                Content = "github.com/jchristn/Kameo", NavigateUri = new Uri("https://github.com/jchristn/Kameo"),
+                Content = "github.com/jchristn/Kameo", NavigateUri = new Uri(ProductInfo.RepositoryUrl),
                 Foreground = Palette.Accent, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 0)
             };
             TextBlock copyright = Ui.Text("Copyright (c) 2026 Joel Christner", 12, Palette.Muted);

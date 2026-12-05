@@ -28,6 +28,7 @@ namespace Kameo.Desktop
         private readonly Func<CancellationToken, Task<string?>>? _PickFolderOverride;
         private readonly Action<LaunchRequest> _OpenTerminal;
         private readonly Func<string, CancellationToken, Task<UsageReport>> _ReadUsage;
+        private readonly Action<string> _Open;
         private readonly TimeProvider _Clock;
         private readonly Dictionary<string, UsageReport> _Usage = new Dictionary<string, UsageReport>();
         private readonly Dictionary<string, DateTimeOffset> _UsageCheckedAt = new Dictionary<string, DateTimeOffset>();
@@ -59,7 +60,7 @@ namespace Kameo.Desktop
 
         internal MainWindow(ProfileStore store, Action changed, Action quit,
             Func<CancellationToken, Task<string?>>? pickFolder, Action<LaunchRequest>? openTerminal,
-            Func<string, CancellationToken, Task<UsageReport>>? readUsage = null, TimeProvider? clock = null)
+            Func<string, CancellationToken, Task<UsageReport>>? readUsage = null, TimeProvider? clock = null, Action<string>? open = null)
         {
             _Store = store;
             _Changed = changed;
@@ -69,6 +70,7 @@ namespace Kameo.Desktop
             _OpenTerminal = openTerminal ?? (request => TerminalLauncher.Open(_Store, request));
             _ReadUsage = readUsage ?? ((id, cancellationToken) => ReadUsageAsync(_Store, id, cancellationToken));
             _Clock = clock ?? TimeProvider.System;
+            _Open = open ?? ShellOpener.Open;
             _Workspace = store.Preference("workspace") ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             if (!Directory.Exists(_Workspace)) _Workspace = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             Title = "Kameo";
@@ -208,7 +210,8 @@ namespace Kameo.Desktop
                 NativeMenus.Item("Minimize", () => WindowState = WindowState.Minimized, Avalonia.Input.Key.M),
                 NativeMenus.Item("Zoom", () => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized),
                 NativeMenus.Item("Bring All to Front", () => { Activate(); foreach (Window window in OwnedWindows) window.Activate(); })));
-            bar.Add(NativeMenus.Submenu("Help", NativeMenus.Item("About Kameo", ShowAbout)));
+            // macOS shows About in the application menu, so Help leaves it out there, as in Xeno and Armada Harbor.
+            bar.Add(HelpMenu.Create(OpenLink, _Store.Root, OperatingSystem.IsMacOS() ? null : ShowAbout));
             NativeMenu.SetMenu(this, bar);
         }
 
@@ -219,7 +222,7 @@ namespace Kameo.Desktop
                 NativeMenu choices = _HarnessMenus[harness];
                 choices.Items.Clear();
                 Profile? active = profiles.FirstOrDefault(profile => profile.Harness == harness && profile.IsActive);
-                NativeMenuItem launch = NativeMenus.Item(active == null ? "No profile selected" : "Launch " + active.Name + "...",
+                NativeMenuItem launch = NativeMenus.Item(active == null ? "No profile selected" : "Launch " + NativeMenus.Escape(active.Name) + "...",
                     () => _ = LaunchSelectedAsync(harness, CancellationToken.None));
                 launch.IsEnabled = active != null;
                 choices.Add(launch); choices.Add(new NativeMenuItemSeparator());
@@ -636,6 +639,15 @@ namespace Kameo.Desktop
                 _Status.Foreground = Palette.Accent;
             }
             return result != LaunchResult.Failed;
+        }
+
+        /// <summary>Opens the profile editor for a new profile in the current harness.</summary>
+        internal void AddProfile() => _ = EditAsync(null, CancellationToken.None);
+
+        private void OpenLink(string target)
+        {
+            try { _Open(target); }
+            catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException or IOException) { Report("Could not open " + target + "."); }
         }
 
         private async Task EditAsync(string? id, CancellationToken cancellationToken)
