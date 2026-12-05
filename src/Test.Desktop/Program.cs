@@ -239,7 +239,9 @@ namespace Test.Desktop
                         NativeMenu menu = tray.Menu;
                         NativeMenuItem Top(string header) => menu.Items.OfType<NativeMenuItem>().Single(item => item.Header == header);
                         NativeMenuItem Child(NativeMenu parent, string header) => parent.Items.OfType<NativeMenuItem>().Single(item => item.Header == header);
-                        Check(menu.Items.OfType<NativeMenuItem>().FirstOrDefault()?.Header == "About Kameo", "Tray About is not the first item.");
+                        NativeMenuItem versionLine = menu.Items.OfType<NativeMenuItem>().First();
+                        Check(versionLine.Header == TrayMenu.VersionLine() && versionLine.Header!.Contains(ProductInfo.Version, StringComparison.Ordinal) && !versionLine.IsEnabled && menu.Items[1] is NativeMenuItemSeparator, "Tray does not open with a disabled version line and a separator.");
+                        Check(menu.Items.OfType<NativeMenuItem>().Where(item => item is not NativeMenuItemSeparator).Skip(1).FirstOrDefault()?.Header == "About Kameo", "Tray About does not follow the version line.");
                         Click(Top("About Kameo")); Dispatcher.UIThread.RunJobs();
                         AboutWindow about = window.OwnedWindows.OfType<AboutWindow>().Single();
                         Check(about.IsVisible && shown == 1, "Tray About did not show the About box over the manager."); about.Close();

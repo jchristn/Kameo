@@ -9,7 +9,7 @@ namespace Kameo.Desktop
     using Kameo.Core;
 
     /// <summary>
-    /// Builds the tray icon's native menu: About, management, and for each harness a Lowest usage launcher (Claude Code
+    /// Builds the tray icon's native menu: a disabled version line, About, management, and for each harness a Lowest usage launcher (Claude Code
     /// and Codex with two or more native logins) and a submenu per profile with Launch... and Use as default. Every launch
     /// opens the launch options dialog, without the manager window unless a failure must be reported.
     /// </summary>
@@ -45,6 +45,9 @@ namespace Kameo.Desktop
             if (Menu.Items.Count > 0 && fingerprint == _Fingerprint) return;
             _Fingerprint = fingerprint;
             Menu.Items.Clear();
+            // The running version, like the Mux and Armada Harbor trays: a disabled first line.
+            Menu.Add(new NativeMenuItem(VersionLine()) { IsEnabled = false });
+            Menu.Add(new NativeMenuItemSeparator());
             Menu.Add(NativeMenus.Item("About Kameo", ShowAbout));
             Menu.Add(NativeMenus.Item("Manage profiles", _Show));
             Menu.Add(new NativeMenuItemSeparator());
@@ -77,6 +80,14 @@ namespace Kameo.Desktop
             }
             Menu.Add(new NativeMenuItemSeparator());
             Menu.Add(NativeMenus.Item("Quit Kameo", _Quit));
+        }
+
+        /// <summary>The tray's version line, such as "Kameo 0.2.5 alpha".</summary>
+        /// <returns>The product name, version, and release stage.</returns>
+        internal static string VersionLine()
+        {
+            string line = "Kameo " + ProductInfo.Version;
+            return ProductInfo.Stage.Length == 0 ? line : line + " " + ProductInfo.Stage;
         }
 
         private void ShowAbout()

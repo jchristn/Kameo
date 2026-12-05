@@ -17,7 +17,7 @@ Built with C#, .NET 10, and Avalonia for Windows, macOS, Linux, WSL, and WSL2. I
 - Shared Mux endpoints files: choose one JSON file for multiple profiles and pick up source changes at the next launch.
 - Plan usage for Claude Code and Codex native logins: each login's 5-hour, weekly, and model limits with reset times, checked when you open the harness and refreshed automatically every 15 minutes. **Launch lowest usage** starts the login with the most headroom, and `kameo usage` prints the same in a terminal or as JSON.
 - A launch dialog for choosing the folder and permission level, including each harness's skip-permissions or YOLO mode.
-- A tray menu with a submenu per profile (**Launch...**, **Use as default**), **Lowest usage...** for Claude Code and Codex, and About, plus search, launch-folder selection, and a compact desktop manager.
+- A tray menu with a submenu per profile (**Launch...**, **Use as default**), **Lowest usage...** for Claude Code and Codex, About, and the running version, plus search, launch-folder selection, and a compact desktop manager.
 - 16 palettes with coordinated light and dark backgrounds, panels, and accents: Fern, Ocean, Iris, Amber, Rose, Graphite, Seafoam, Lagoon, Cobalt, Lavender, Coral, Sand, Espresso, Midnight, Paper, and Nord.
 - Native macOS application menus, including About, Edit, Profiles, View, Window, and Quit. Profiles submenus launch the selected account in your saved folder or a folder chosen for that session.
 - Palette-aware About and two-second startup splash screens with the project logo and GitHub link. Background tray startup stays unobtrusive.
