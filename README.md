@@ -1,6 +1,6 @@
 <p align="center"><img src="assets/logo-dark.png" width="240" alt="Kameo chameleon logo" /></p>
 
-<p align="center"><strong>v0.2.5 · Alpha</strong></p>
+<p align="center"><strong>v0.2.6 · Alpha</strong></p>
 
 # Kameo
 
@@ -15,7 +15,7 @@ Built with C#, .NET 10, and Avalonia for Windows, macOS, Linux, WSL, and WSL2. I
 - Import existing native credential files without modifying the originals.
 - Independent selections for Claude Code, Codex, Antigravity, and Mux.
 - Shared Mux endpoints files: choose one JSON file for multiple profiles and pick up source changes at the next launch.
-- Plan usage for Claude Code and Codex native logins: each login's 5-hour, weekly, and model limits with reset times, checked when you open the harness and refreshed automatically every 15 minutes. **Launch lowest usage** starts the login with the most headroom, and `kameo usage` prints the same in a terminal or as JSON.
+- Plan usage for Claude Code and Codex native logins: each login's 5-hour, weekly, and model limits with reset times, checked when you open the harness and refreshed automatically every 15 minutes. A **sort** dropdown orders each harness's cards by utilization or reset time and is remembered per harness. **Launch lowest usage** starts the login with the most headroom, and `kameo usage` prints the same in a terminal or as JSON.
 - A launch dialog for choosing the folder and permission level, including each harness's skip-permissions or YOLO mode.
 - A tray menu with a submenu per profile (**Launch...**, **Use as default**), **Lowest usage...** for Claude Code and Codex, **Add Profile...**, **Start at Login**, a **Help** submenu (GitHub, changelog, issue reporting, the [Discord server](https://discord.gg/tRAN8HgvK5), and the data folder), About, and the running version, plus search, launch-folder selection, and a compact desktop manager.
 - 16 palettes with coordinated light and dark backgrounds, panels, and accents: Fern, Ocean, Iris, Amber, Rose, Graphite, Seafoam, Lagoon, Cobalt, Lavender, Coral, Sand, Espresso, Midnight, Paper, and Nord.
@@ -163,11 +163,11 @@ With the .NET 10 SDK installed, run these commands from the clone's root. They w
 
 ```sh
 dotnet pack src/Kameo.Cli/Kameo.Cli.csproj -c Release -o artifacts/packages
-dotnet tool install --global Kameo.Cli --version 0.2.5 --source ./artifacts/packages
+dotnet tool install --global Kameo.Cli --version 0.2.6 --source ./artifacts/packages
 kameo --version
 ```
 
-`dotnet pack` builds the CLI and creates `artifacts/packages/Kameo.Cli.<version>.nupkg` (for example `Kameo.Cli.0.2.5.nupkg`). The install command uses that local package; no NuGet publication is needed. The package name is **Kameo.Cli**, and the installed command is **kameo**. Global means available to your current user from any directory. It installs the CLI only; build and start the desktop with the platform scripts above. Keep the .NET 10 runtime installed.
+`dotnet pack` builds the CLI and creates `artifacts/packages/Kameo.Cli.<version>.nupkg` (for example `Kameo.Cli.0.2.6.nupkg`). The install command uses that local package; no NuGet publication is needed. The package name is **Kameo.Cli**, and the installed command is **kameo**. Global means available to your current user from any directory. It installs the CLI only; build and start the desktop with the platform scripts above. Keep the .NET 10 runtime installed.
 
 The .NET SDK normally adds its global-tools directory to `PATH`. If `kameo` is not found, reopen your terminal or add it for the current session:
 
@@ -187,12 +187,12 @@ For future terminals, add `~/.dotnet/tools` to your shell's `PATH`, or `%USERPRO
 
 You can now change to any project directory and run `kameo list`, `kameo codex`, or another harness command. The global CLI uses the same `~/.kameo/` profiles as the desktop, or the directory selected by `KAMEO_HOME`. It runs independently of the clone after installation.
 
-To install a rebuilt copy, run the following from the clone's root. During the alpha, builds retain version `0.2.5`, so uninstall and reinstall to replace that version rather than relying on a version-based update:
+To install a rebuilt copy, run the following from the clone's root. During the alpha, builds retain version `0.2.6`, so uninstall and reinstall to replace that version rather than relying on a version-based update:
 
 ```sh
 dotnet pack src/Kameo.Cli/Kameo.Cli.csproj -c Release -o artifacts/packages
 dotnet tool uninstall --global Kameo.Cli
-dotnet tool install --global Kameo.Cli --version 0.2.5 --source ./artifacts/packages --no-http-cache
+dotnet tool install --global Kameo.Cli --version 0.2.6 --source ./artifacts/packages --no-http-cache
 ```
 
 The platform `update` scripts rebuild the source outputs; they do not replace an installed global tool. To remove just the global command, run `dotnet tool uninstall --global Kameo.Cli`. Your profiles and credentials remain intact. See Microsoft's [.NET tools guide](https://learn.microsoft.com/en-us/dotnet/core/tools/global-tools) for global-tool installation details.
@@ -274,7 +274,9 @@ The desktop provides the same fields. Mux's current source has no separate subsc
 
 ### Check plan usage
 
-Each Claude Code or Codex native login has its own subscription limits. In the desktop, open Claude Code or Codex: Kameo checks each native login and shows its windows, such as 5-hour and weekly, with a bar, the percentage used, and when the window resets. Results are reused for 15 minutes, so switching between harnesses does not check again, and Kameo refreshes every native login in the background every 15 minutes, even while hidden in the tray, so usage is current when you return and an expired sign-in shows up without a manual refresh. The status line shows when usage was last checked; **Refresh usage** (or **View > Refresh Usage**, ⌘U on macOS) checks now. **Launch lowest usage** opens the login whose tightest limit has the lowest percentage used, refreshing stale results first, in your launch folder. In a terminal:
+Each Claude Code or Codex native login has its own subscription limits. In the desktop, open Claude Code or Codex: Kameo checks each native login and shows its windows, such as 5-hour and weekly, with a bar, the percentage used, and when the window resets. Results are reused for 15 minutes, so switching between harnesses does not check again, and Kameo refreshes every native login in the background every 15 minutes, even while hidden in the tray, so usage is current when you return and an expired sign-in shows up without a manual refresh. The status line shows when usage was last checked; **Refresh usage** (or **View > Refresh Usage**, ⌘U on macOS) checks now. **Launch lowest usage** opens the login whose tightest limit has the lowest percentage used, refreshing stale results first, in your launch folder.
+
+The dropdown beside the search box orders the cards: **Utilization Ascending** (the default) or **Utilization Descending** sort by the percentage used at each login's tightest limit, and **Reset Ascending** or **Reset Descending** sort by when that limit resets. Profiles without usage, such as API keys or signed-out logins, are listed last in name order. Claude Code and Codex each remember their own choice, so returning to that harness, or reopening Kameo, shows the same order. Harnesses without plan usage (Antigravity and Mux) list profiles by name. In a terminal:
 
 ```sh
 kameo usage                 # every Claude Code and Codex login

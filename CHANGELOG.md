@@ -4,6 +4,12 @@ All notable changes to Kameo are recorded here. Versions follow [Semantic Versio
 
 ## [Unreleased]
 
+## [0.2.6] - 2026-12-09
+
+Alpha. Sort profiles by usage.
+
+- Desktop: Claude Code and Codex have a sort dropdown beside the search box with **Utilization Ascending**, **Utilization Descending**, **Reset Ascending**, and **Reset Descending**. Utilization is the percentage used at each login's tightest limit, and reset is when that limit resets. Profiles without usage, such as API keys or signed-out logins, are listed last in name order. Each harness remembers its own choice (the `profile-sort-<command>` preference), so returning to that harness or reopening Kameo shows the same order. The default is Utilization Ascending. `ProfileSorting` and `ProfileSortOrder` in `Kameo.Core` implement the orders.
+
 ## [0.2.5] - 2026-11-29
 
 Alpha. Compact profile cards.

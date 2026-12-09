@@ -361,6 +361,41 @@ namespace Test.Shared
                 Fixture.Check(UsageService.LeastUsed(new[] { Make("expired", UsageStatus.Expired), Make("empty", UsageStatus.Available), busy })?.ProfileId == "busy", "Unavailable or empty reports should be ignored.");
                 Fixture.Check(UsageService.LeastUsed(new[] { Make("expired", UsageStatus.Expired) }) == null && UsageService.LeastUsed(Array.Empty<UsageReport>()) == null, "No usable report should return null.");
             });
+            AddSync("ProfileSortingOrdersByUsageAndReset", fixture =>
+            {
+                DateTimeOffset now = new DateTimeOffset(2030, 1, 1, 12, 0, 0, TimeSpan.Zero);
+                Profile Named(string name) => new Profile { Id = name, Name = name, Harness = HarnessKind.Claude, Kind = CredentialKind.Native };
+                UsageReport Report(string id, params UsageWindow[] windows) => new UsageReport { ProfileId = id, Status = UsageStatus.Available, Windows = windows };
+                // Profiles arrive in name order; "Key" and "Expired" have no usage and must stay last in that order.
+                List<Profile> profiles = new[] { "Busy", "Expired", "Idle", "Key", "Middle", "NoReset" }.Select(Named).ToList();
+                Dictionary<string, UsageReport> usage = new Dictionary<string, UsageReport>
+                {
+                    ["Busy"] = Report("Busy", new UsageWindow("5-hour", 20, now.AddHours(1), 300), new UsageWindow("Weekly", 90, now.AddDays(5), 10080)),
+                    ["Idle"] = Report("Idle", new UsageWindow("5-hour", 5, now.AddHours(4), 300), new UsageWindow("Weekly", 5, now.AddDays(2), 10080)),
+                    ["Middle"] = Report("Middle", new UsageWindow("5-hour", 50, now.AddHours(3), 300), new UsageWindow("Weekly", 10, now.AddDays(1), 10080)),
+                    ["NoReset"] = Report("NoReset", new UsageWindow("Weekly", 30, null, 10080)),
+                    ["Expired"] = new UsageReport { ProfileId = "Expired", Status = UsageStatus.Expired }
+                };
+                string Order(ProfileSortOrder order) => string.Join("|", ProfileSorting.Sort(profiles, usage, order).Select(profile => profile.Name));
+                Fixture.Check(Order(ProfileSortOrder.UtilizationAscending) == "Idle|NoReset|Middle|Busy|Expired|Key", "Utilization ascending is wrong: " + Order(ProfileSortOrder.UtilizationAscending));
+                Fixture.Check(Order(ProfileSortOrder.UtilizationDescending) == "Busy|Middle|NoReset|Idle|Expired|Key", "Utilization descending is wrong: " + Order(ProfileSortOrder.UtilizationDescending));
+                // Resets follow each login's tightest limit: Busy's weekly window, the earlier reset of Idle's tie, Middle's 5-hour window.
+                Fixture.Check(Order(ProfileSortOrder.ResetAscending) == "Middle|Idle|Busy|Expired|Key|NoReset", "Reset ascending is wrong: " + Order(ProfileSortOrder.ResetAscending));
+                Fixture.Check(Order(ProfileSortOrder.ResetDescending) == "Busy|Idle|Middle|Expired|Key|NoReset", "Reset descending is wrong: " + Order(ProfileSortOrder.ResetDescending));
+                Fixture.Check(ProfileSorting.TightestReset(usage["Idle"]) == now.AddHours(4) && ProfileSorting.TightestReset(usage["NoReset"]) == null
+                    && ProfileSorting.TightestReset(usage["Expired"]) == null, "The tightest limit's reset is wrong.");
+                Fixture.Check(string.Join("|", profiles.Select(profile => profile.Name)) == "Busy|Expired|Idle|Key|Middle|NoReset", "Sorting changed its input.");
+                Fixture.Check(ProfileSorting.All.Select(ProfileSorting.Label).SequenceEqual(new[] { "Utilization Ascending", "Utilization Descending", "Reset Ascending", "Reset Descending" }),
+                    "The dropdown labels changed.");
+                Fixture.Check(ProfileSorting.All.All(order => ProfileSorting.Parse(ProfileSorting.Id(order)) == order) && ProfileSorting.Parse(null) == ProfileSortOrder.UtilizationAscending
+                    && ProfileSorting.Parse("bogus") == ProfileSorting.Default, "Stored orders do not round-trip, or unknown values do not fall back to the default.");
+                Fixture.Check(ProfileSorting.PreferenceName(HarnessKind.Claude) == "profile-sort-claude" && ProfileSorting.PreferenceName(HarnessKind.Codex) == "profile-sort-codex",
+                    "Each harness needs its own preference.");
+                bool rejected = false;
+                try { ProfileSorting.Sort(profiles, usage, (ProfileSortOrder)99); }
+                catch (ArgumentOutOfRangeException) { rejected = true; }
+                Fixture.Check(rejected, "An undefined order was accepted.");
+            });
             AddSync("FormattingIsStable", fixture =>
             {
                 Fixture.Check(UsageFormat.WindowLabel(300) == "5-hour" && UsageFormat.WindowLabel(10080) == "Weekly" && UsageFormat.WindowLabel(1440) == "Daily"

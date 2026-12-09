@@ -198,14 +198,23 @@ namespace Test.Desktop
                     {
                         Sync(window);
                         TextBox search = Field(window, "SearchProfiles");
+                        Grid filters = window.GetVisualDescendants().OfType<Grid>().Single(grid => grid.Name == "ProfileFilters");
                         StackPanel cards = window.GetVisualDescendants().OfType<StackPanel>().Single(panel => panel.Name == "ProfileCards");
-                        Check(cards.Bounds.Width > 100 && Math.Abs(search.Bounds.Width - cards.Bounds.Width) < 1, "Search and card widths differ.");
-                        Check(Math.Abs(search.TranslatePoint(default, window)!.Value.X - cards.TranslatePoint(default, window)!.Value.X) < 1, "Search and cards are not aligned.");
+                        ComboBox? sort = window.GetVisualDescendants().OfType<ComboBox>().SingleOrDefault(box => box.Name == "ProfileSortOrder");
+                        double Left(Control control) => control.TranslatePoint(default, window)!.Value.X;
+                        Check(cards.Bounds.Width > 100 && Math.Abs(filters.Bounds.Width - cards.Bounds.Width) < 1, "The search row and card widths differ.");
+                        Check(Math.Abs(Left(search) - Left(cards)) < 1, "Search and cards are not aligned.");
+                        double searchEnd = sort == null ? Left(search) + search.Bounds.Width : Left(sort) + sort.Bounds.Width;
+                        Check(Math.Abs(searchEnd - (Left(cards) + cards.Bounds.Width)) < 1, "The search row does not end where the cards do.");
+                        Check(sort == null || (search.Bounds.Width > 100 && Left(sort) > Left(search) + search.Bounds.Width), "The sort dropdown should sit right of the search box.");
                     }
                     Verify();
                     for (int index = 0; index < 8; index++) store.Create(new Profile { Harness = HarnessKind.Claude, Name = "Profile " + index, ApiKey = "synthetic" });
                     window.Refresh(); Verify(); window.Width = 720; Verify();
                     Field(window, "SearchProfiles").Text = "Profile 1"; Verify();
+                    for (int index = 0; index < 8; index++) store.Create(new Profile { Harness = HarnessKind.Codex, Name = "Codex " + index, ApiKey = "synthetic" });
+                    Navigate(window, "Codex"); Verify();
+                    Check(window.GetVisualDescendants().OfType<ComboBox>().Any(box => box.Name == "ProfileSortOrder"), "Codex with profiles should offer the sort dropdown.");
                 });
                 Add("ProfileSubmenusLaunchTheCurrentSelection", (_, store) =>
                 {
@@ -680,6 +689,77 @@ namespace Test.Desktop
                         Check(launches.Count == 1 && window.ActiveLaunchOptions == null && Text(window).Contains("No plan usage is available", StringComparison.Ordinal), "Stale usage should be rechecked, and nothing launched without usage.");
                     }
                     finally { window.Close(); }
+                });
+                AddAsync("SortOrderIsRememberedPerHarness", async (_, store, cancellationToken) =>
+                {
+                    Profile busy = store.Create(new Profile { Harness = HarnessKind.Claude, Kind = CredentialKind.Native, Name = "Busy" });
+                    Profile idle = store.Create(new Profile { Harness = HarnessKind.Claude, Kind = CredentialKind.Native, Name = "Idle" });
+                    Profile middle = store.Create(new Profile { Harness = HarnessKind.Claude, Kind = CredentialKind.Native, Name = "Middle" });
+                    store.Create(new Profile { Harness = HarnessKind.Claude, Name = "Api", ApiKey = "synthetic" });
+                    store.Create(new Profile { Harness = HarnessKind.Codex, Kind = CredentialKind.Native, Name = "Codex A" });
+                    store.Create(new Profile { Harness = HarnessKind.Mux, Name = "Mux key", ApiKey = "synthetic" });
+                    TestClock clock = new TestClock();
+                    // Busy is tightest but resets last; Middle resets first.
+                    Dictionary<string, UsageWindow[]> usage = new Dictionary<string, UsageWindow[]>
+                    {
+                        [busy.Id] = new[] { new UsageWindow("5-hour", 10, clock.Now.AddHours(2), 300), new UsageWindow("Weekly", 90, clock.Now.AddDays(4), 10080) },
+                        [idle.Id] = new[] { new UsageWindow("5-hour", 5, clock.Now.AddHours(4), 300), new UsageWindow("Weekly", 2, clock.Now.AddDays(6), 10080) },
+                        [middle.Id] = new[] { new UsageWindow("5-hour", 40, clock.Now.AddHours(1), 300), new UsageWindow("Weekly", 20, clock.Now.AddDays(6), 10080) }
+                    };
+                    Func<string, CancellationToken, Task<UsageReport>> read = (id, token) => Task.FromResult(usage.TryGetValue(id, out UsageWindow[]? windows)
+                        ? new UsageReport { ProfileId = id, Harness = HarnessKind.Claude, Status = UsageStatus.Available, Source = UsageSource.Live, ObservedUtc = clock.Now, Windows = windows }
+                        : new UsageReport { ProfileId = id, Harness = HarnessKind.Codex, Status = UsageStatus.SignedOut, Message = "Signed out." });
+                    string[] Cards(MainWindow window)
+                    {
+                        Sync(window);
+                        StackPanel cards = window.GetVisualDescendants().OfType<StackPanel>().Single(panel => panel.Name == "ProfileCards");
+                        return cards.Children.OfType<Border>().Select(card => card.GetVisualDescendants().OfType<TextBlock>().First().Text ?? "").ToArray();
+                    }
+                    void Choose(MainWindow window, string label)
+                    {
+                        ComboBox sort = Combo(window, "ProfileSortOrder");
+                        sort.SelectedItem = sort.Items.OfType<ComboBoxItem>().Single(item => item.Content as string == label);
+                        Dispatcher.UIThread.RunJobs();
+                    }
+                    MainWindow first = new MainWindow(store, () => { }, () => { }, null, null, read, clock);
+                    try
+                    {
+                        first.Show(); Sync(first);
+                        await first.CheckUsageAsync(HarnessKind.Claude, false, cancellationToken);
+                        ComboBox sort = Combo(first, "ProfileSortOrder");
+                        Check(sort.Items.OfType<ComboBoxItem>().Select(item => item.Content as string).SequenceEqual(new[] { "Utilization Ascending", "Utilization Descending", "Reset Ascending", "Reset Descending" }),
+                            "The sort dropdown should offer the four orders.");
+                        Check((sort.SelectedItem as ComboBoxItem)?.Content as string == "Utilization Ascending" && store.Preference("profile-sort-claude") == null, "Utilization Ascending should be the unsaved default.");
+                        Check(Cards(first).SequenceEqual(new[] { "Idle", "Middle", "Busy", "Api" }), "Utilization ascending order is wrong: " + string.Join("|", Cards(first)));
+                        Choose(first, "Utilization Descending");
+                        Check(Cards(first).SequenceEqual(new[] { "Busy", "Middle", "Idle", "Api" }), "Utilization descending order is wrong: " + string.Join("|", Cards(first)));
+                        Choose(first, "Reset Ascending");
+                        Check(Cards(first).SequenceEqual(new[] { "Middle", "Idle", "Busy", "Api" }), "Reset ascending order is wrong: " + string.Join("|", Cards(first)));
+                        Choose(first, "Reset Descending");
+                        Check(Cards(first).SequenceEqual(new[] { "Busy", "Idle", "Middle", "Api" }) && store.Preference("profile-sort-claude") == "reset-descending",
+                            "Reset descending order is wrong or was not saved: " + string.Join("|", Cards(first)));
+                        Navigate(first, "Codex");
+                        Check((Combo(first, "ProfileSortOrder").SelectedItem as ComboBoxItem)?.Content as string == "Utilization Ascending", "Codex should keep its own order.");
+                        Choose(first, "Utilization Descending");
+                        Check(store.Preference("profile-sort-codex") == "utilization-descending" && store.Preference("profile-sort-claude") == "reset-descending", "Each harness should save its own order.");
+                        Navigate(first, "Mux");
+                        Check(!first.GetVisualDescendants().OfType<ComboBox>().Any(box => box.Name == "ProfileSortOrder"), "Harnesses without plan usage should not offer usage sorting.");
+                        Navigate(first, "Claude Code");
+                        Check((Combo(first, "ProfileSortOrder").SelectedItem as ComboBoxItem)?.Content as string == "Reset Descending"
+                            && Cards(first).SequenceEqual(new[] { "Busy", "Idle", "Middle", "Api" }), "Returning to Claude Code should restore its order.");
+                    }
+                    finally { first.Close(); }
+                    MainWindow reopened = new MainWindow(store, () => { }, () => { }, null, null, read, clock);
+                    try
+                    {
+                        reopened.Show(); Sync(reopened);
+                        await reopened.CheckUsageAsync(HarnessKind.Claude, false, cancellationToken);
+                        Check(reopened.SortOrder(HarnessKind.Claude) == ProfileSortOrder.ResetDescending && reopened.SortOrder(HarnessKind.Codex) == ProfileSortOrder.UtilizationDescending,
+                            "A new window should load each harness's saved order.");
+                        Check((Combo(reopened, "ProfileSortOrder").SelectedItem as ComboBoxItem)?.Content as string == "Reset Descending"
+                            && Cards(reopened).SequenceEqual(new[] { "Busy", "Idle", "Middle", "Api" }), "The saved order was not restored on a later visit: " + string.Join("|", Cards(reopened)));
+                    }
+                    finally { reopened.Close(); }
                 });
                 Add("ProfileCardsGroupImportAndUseIcons", (window, store) =>
                 {

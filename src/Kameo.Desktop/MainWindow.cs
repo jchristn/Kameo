@@ -308,13 +308,21 @@ namespace Kameo.Desktop
             }
             Grid.SetColumn(headingActions, 1); heading.Children.Add(headingActions);
 
-            _Search = new TextBox { Name = "SearchProfiles", PlaceholderText = "Search profiles by name", Text = search, HorizontalAlignment = HorizontalAlignment.Left };
+            _Search = new TextBox { Name = "SearchProfiles", PlaceholderText = "Search profiles by name", Text = search, HorizontalAlignment = HorizontalAlignment.Stretch };
             _Search.TextChanged += (_, _) => RenderProfiles();
-            StackPanel header = Ui.Stack(heading, _Search);
+            Grid filters = new Grid { Name = "ProfileFilters", ColumnDefinitions = new ColumnDefinitions("*,Auto"), HorizontalAlignment = HorizontalAlignment.Left };
+            filters.Children.Add(_Search);
+            if (HarnessCatalog.SupportsUsage(_Harness) && all.Any(profile => profile.Harness == _Harness))
+            {
+                Control sort = BuildSortChooser(_Harness);
+                Grid.SetColumn(sort, 1); filters.Children.Add(sort);
+            }
+            StackPanel header = Ui.Stack(heading, filters);
             header.Spacing = 10; header.Margin = new Thickness(0, 0, 0, 10);
             main.Children.Add(header);
             _Profiles = new StackPanel { Name = "ProfileCards", Spacing = 8 };
-            _Search.Bind(WidthProperty, new Binding("Bounds.Width") { Source = _Profiles, Mode = BindingMode.OneWay });
+            // The search row ends where the cards do, whether or not the scroll bar is showing.
+            filters.Bind(WidthProperty, new Binding("Bounds.Width") { Source = _Profiles, Mode = BindingMode.OneWay });
             ScrollViewer scroll = new ScrollViewer { Content = _Profiles, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Padding = new Thickness(0, 0, 8, 4) };
             Grid.SetRow(scroll, 1); main.Children.Add(scroll);
 
@@ -387,6 +395,7 @@ namespace Kameo.Desktop
             }
             string search = _Search?.Text?.Trim() ?? "";
             List<Profile> filtered = profiles.Where(profile => profile.Name.Contains(search, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (HarnessCatalog.SupportsUsage(_Harness)) filtered = ProfileSorting.Sort(filtered, _Usage, SortOrder(_Harness)).ToList();
             if (filtered.Count == 0) _Profiles.Children.Add(Ui.Text("No profiles match your search.", 15, Palette.Muted));
             foreach (Profile profile in filtered)
             {
@@ -440,6 +449,29 @@ namespace Kameo.Desktop
                 border.Padding = new Thickness(12, 10);
                 _Profiles.Children.Add(border);
             }
+        }
+
+        /// <summary>The order a harness's profile cards are shown in: the saved choice, or the default when none was saved.</summary>
+        internal ProfileSortOrder SortOrder(HarnessKind harness)
+        {
+            try { return ProfileSorting.Parse(_Store.Preference(ProfileSorting.PreferenceName(harness))); }
+            catch (Microsoft.Data.Sqlite.SqliteException) { return ProfileSorting.Default; }
+        }
+
+        // Each harness remembers its own order, so returning to that harness shows the cards the same way.
+        private Control BuildSortChooser(HarnessKind harness)
+        {
+            ComboBox chooser = new ComboBox { Name = "ProfileSortOrder", MinWidth = 190, VerticalAlignment = VerticalAlignment.Stretch, Margin = new Thickness(8, 0, 0, 0) };
+            foreach (ProfileSortOrder order in ProfileSorting.All) chooser.Items.Add(new ComboBoxItem { Content = ProfileSorting.Label(order), Tag = order });
+            chooser.SelectedIndex = ProfileSorting.All.ToList().IndexOf(SortOrder(harness));
+            Avalonia.Automation.AutomationProperties.SetName(chooser, "Sort profiles");
+            ToolTip.SetTip(chooser, "Sort by usage at each login's tightest limit, or by when that limit resets. Profiles without usage are listed last. Remembered for " + HarnessCatalog.Name(harness) + ".");
+            chooser.SelectionChanged += (_, _) =>
+            {
+                if (chooser.SelectedItem is not ComboBoxItem { Tag: ProfileSortOrder order } || order == SortOrder(harness)) return;
+                if (RunAction(() => _Store.SetPreference(ProfileSorting.PreferenceName(harness), ProfileSorting.Id(order)))) RenderProfiles();
+            };
+            return chooser;
         }
 
         // Card buttons are slightly smaller than dialog buttons so several profiles fit without maximizing.
