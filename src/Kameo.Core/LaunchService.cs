@@ -116,7 +116,7 @@ namespace Kameo.Core
             if (!login && claudeNative && _Store.SignInRunning(id))
                 throw new InvalidOperationException("A sign-in is running for this profile. Finish it in its terminal, then launch again.");
             LaunchPlan plan = Prepare(profile, arguments, login);
-            ProcessStartInfo resolved = ExecutableResolver.Resolve(plan.StartInfo);
+            ProcessStartInfo resolved = await ExecutableResolver.ResolveAsync(plan.StartInfo, cancellationToken).ConfigureAwait(false);
             if (profile.Harness == HarnessKind.Antigravity && profile.Kind == CredentialKind.Native)
                 await AntigravityCompatibility.VerifyAsync(resolved, _Store.ProfileDirectory(id), cancellationToken).ConfigureAwait(false);
             bool bridge = claudeNative && OperatingSystem.IsMacOS();

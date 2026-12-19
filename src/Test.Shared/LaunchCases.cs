@@ -144,6 +144,61 @@ namespace Test.Shared
             Add("CodexKeyringOverrideRejected", fixture => Fixture.Throws<ArgumentException>(() => new LaunchService(fixture.Store).Prepare(fixture.Add(), new[] { "-c", "cli_auth_credentials_store=keyring" })));
             Add("ClaudeSettingsOverrideRejected", fixture => Fixture.Throws<ArgumentException>(() => new LaunchService(fixture.Store).Prepare(fixture.Add(HarnessKind.Claude), new[] { "--settings", "outside.json" })));
             Add("MissingExecutableActionable", fixture => Fixture.Throws<FileNotFoundException>(() => ExecutableResolver.Resolve(new ProcessStartInfo(Path.Combine(fixture.Root, "missing-executable")))));
+            cases.Add(KameoSuites.Case("Launch", "LoginShellPathFindsHarness", async (fixture, cancellationToken) =>
+            {
+                // A desktop started from Finder or a Linux session has a minimal PATH. The shell's PATH must find the
+                // harness, win over the usual install folders, and reach the child.
+                string suffix = OperatingSystem.IsWindows() ? ".exe" : "";
+                string minimal = Directory.CreateDirectory(Path.Combine(fixture.Root, "minimal")).FullName;
+                string shell = Directory.CreateDirectory(Path.Combine(fixture.Root, "shell")).FullName;
+                string common = Directory.CreateDirectory(Path.Combine(fixture.Root, ".local", "bin")).FullName;
+                foreach (string directory in new[] { shell, common }) File.WriteAllText(Path.Combine(directory, "kameo-fixture" + suffix), "");
+                ProcessStartInfo found = await ExecutableResolver.ResolveAsync(new ProcessStartInfo("kameo-fixture"), new[] { minimal }, fixture.Root, _ => Task.FromResult<string?>(shell), cancellationToken).ConfigureAwait(false);
+                Fixture.Check(found.FileName == Path.Combine(shell, "kameo-fixture" + suffix), "The login shell's PATH was not searched first: " + found.FileName);
+                Fixture.Check(found.Environment["PATH"]!.StartsWith(shell + Path.PathSeparator + minimal + Path.PathSeparator + common, StringComparison.Ordinal), "The child did not receive the wider PATH.");
+                ProcessStartInfo fallback = await ExecutableResolver.ResolveAsync(new ProcessStartInfo("kameo-fixture"), new[] { minimal }, fixture.Root, _ => Task.FromResult<string?>(null), cancellationToken).ConfigureAwait(false);
+                Fixture.Check(fallback.FileName == Path.Combine(common, "kameo-fixture" + suffix), "The usual install folders were not searched.");
+                ProcessStartInfo direct = await ExecutableResolver.ResolveAsync(new ProcessStartInfo("kameo-fixture"), new[] { common }, fixture.Root, _ => throw new TestFailureException("A command on PATH must not start a shell."), cancellationToken).ConfigureAwait(false);
+                Fixture.Check(direct.FileName == Path.Combine(common, "kameo-fixture" + suffix), "The process PATH must win.");
+                await Fixture.ThrowsAsync<FileNotFoundException>(() => ExecutableResolver.ResolveAsync(new ProcessStartInfo("kameo-absent-fixture"), new[] { minimal }, fixture.Root, _ => Task.FromResult<string?>(shell), cancellationToken)).ConfigureAwait(false);
+            }));
+            if (!OperatingSystem.IsWindows())
+            {
+                cases.Add(KameoSuites.Case("Launch", "ScriptInterpreterFromLoginShellPath", async (fixture, cancellationToken) =>
+                {
+                    string shell = Directory.CreateDirectory(Path.Combine(fixture.Root, "shell")).FullName;
+                    File.WriteAllText(Path.Combine(shell, "kameo-node"), "");
+                    string script = Path.Combine(fixture.Root, "harness"); File.WriteAllText(script, "#!/usr/bin/env kameo-node\n");
+                    ProcessStartInfo start = await ExecutableResolver.ResolveAsync(new ProcessStartInfo(script), new[] { "/usr/bin" }, fixture.Root, _ => Task.FromResult<string?>(shell), cancellationToken).ConfigureAwait(false);
+                    Fixture.Check(start.FileName == script && start.Environment["PATH"]!.StartsWith(shell + ":", StringComparison.Ordinal), "An npm script's interpreter would not be found.");
+                }));
+                cases.Add(KameoSuites.Case("Launch", "LoginShellPathReadsBoundedOutput", async (fixture, cancellationToken) =>
+                {
+                    string shell = Script(fixture, "shell", "echo banner\nPATH=\"/synthetic bin:$PATH\"\nexport PATH\nsleep 20 &\neval \"$4\"\n");
+                    Stopwatch watch = Stopwatch.StartNew();
+                    string? path = await LoginShellPath.ReadAsync(shell, TimeSpan.FromSeconds(10), cancellationToken).ConfigureAwait(false);
+                    Fixture.Check(path != null && path.StartsWith("/synthetic bin:", StringComparison.Ordinal) && !path.Contains("banner", StringComparison.Ordinal), "Wrong login shell PATH: " + path);
+                    Fixture.Check(watch.Elapsed < TimeSpan.FromSeconds(10), "A background startup process held up the read.");
+                    Fixture.Check(await LoginShellPath.ReadAsync(Script(fixture, "hang", "sleep 20\n"), TimeSpan.FromSeconds(1), cancellationToken).ConfigureAwait(false) == null, "A hung shell must be abandoned.");
+                    Fixture.Check(await LoginShellPath.ReadAsync(Script(fixture, "fail", "exit 3\n"), TimeSpan.FromSeconds(10), cancellationToken).ConfigureAwait(false) == null, "A failing shell must report nothing.");
+                    Fixture.Check(await LoginShellPath.ReadAsync(Path.Combine(fixture.Root, "absent"), TimeSpan.FromSeconds(10), cancellationToken).ConfigureAwait(false) == null, "A missing shell must report nothing.");
+                }));
+                cases.Add(KameoSuites.Case("Launch", "MinimalPathLaunchesHarness", async (fixture, cancellationToken) =>
+                {
+                    // The real CLI with the PATH macOS gives Finder apps and a harness only in ~/.local/bin.
+                    Profile profile = fixture.Add();
+                    string home = Path.Combine(fixture.Root, "home"); string bin = Directory.CreateDirectory(Path.Combine(home, ".local", "bin")).FullName;
+                    File.CreateSymbolicLink(Path.Combine(bin, "codex"), Fixture.Probe());
+                    string output = Path.Combine(fixture.Root, "capture.json");
+                    ProcessStartInfo start = new ProcessStartInfo(Fixture.Cli()) { UseShellExecute = false, RedirectStandardError = true };
+                    start.Environment["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin"; start.Environment["HOME"] = home; start.Environment["SHELL"] = "/bin/sh";
+                    foreach (string argument in new[] { "--home", fixture.Root, "run-profile", profile.Id, "--", "--capture", output }) start.ArgumentList.Add(argument);
+                    using Process process = Process.Start(start)!;
+                    string error = await process.StandardError.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
+                    await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+                    Fixture.Check(process.ExitCode == 0 && File.Exists(output), "The harness was not launched from a minimal PATH: " + error);
+                }));
+            }
             Add("UnknownBatchLauncherRejected", fixture => { string path = Path.Combine(fixture.Root, "unsafe.cmd"); File.WriteAllText(path, "@echo off\r\necho %*\r\n"); Fixture.Throws<InvalidOperationException>(() => ExecutableResolver.Resolve(new ProcessStartInfo(path))); });
             Add("NpmShimProbeLineIsNotTheTarget", fixture =>
             {
@@ -249,6 +304,14 @@ namespace Test.Shared
         }
 
         // A Claude Code sign-in joins open sessions. While it runs, launches and a second sign-in wait for it, and edits stay blocked.
+        private static string Script(Fixture fixture, string name, string body)
+        {
+            string path = Path.Combine(fixture.Root, name);
+            File.WriteAllText(path, "#!/bin/sh\n" + body);
+            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            return path;
+        }
+
         private static async Task SignInAlongsideSessionsAsync(Fixture fixture, Profile profile, CancellationToken cancellationToken)
         {
             string capture = Path.Combine(fixture.Root, "signin.json");

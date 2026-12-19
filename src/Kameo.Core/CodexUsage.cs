@@ -31,7 +31,7 @@ namespace Kameo.Core
             {
                 try { return await ReadLiveAsync(store, profile, now, liveTimeout, cancellationToken).ConfigureAwait(false); }
                 catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { failure = "Codex did not respond in time."; }
-                catch (FileNotFoundException) { failure = "The Codex executable was not found. Install it on PATH or set the profile's executable."; }
+                catch (FileNotFoundException) { failure = "The Codex executable was not found on PATH, in your login shell's PATH, or in the usual install folders. Install it, or set the profile's executable."; }
                 catch (InvalidOperationException error) when (error.Message == ProfileInUse) { failure = error.Message; failureStatus = UsageStatus.InUse; }
                 catch (CodexProtocolException error) { failure = error.Message; }
                 catch (Exception error) when (error is IOException or InvalidOperationException or JsonException or System.ComponentModel.Win32Exception)
@@ -64,7 +64,7 @@ namespace Kameo.Core
             {
                 // Run from the profile directory so a project's local Codex configuration is not loaded.
                 LaunchPlan plan = new LaunchService(store).Prepare(profile, new[] { "app-server" }, false, directory);
-                ProcessStartInfo start = ExecutableResolver.Resolve(plan.StartInfo);
+                ProcessStartInfo start = await ExecutableResolver.ResolveAsync(plan.StartInfo, cancellationToken).ConfigureAwait(false);
                 start.RedirectStandardInput = true;
                 start.RedirectStandardOutput = true;
                 start.RedirectStandardError = true;

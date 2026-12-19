@@ -4,6 +4,15 @@ All notable changes to Kameo are recorded here. Versions follow [Semantic Versio
 
 ## [Unreleased]
 
+## [0.2.7] - 2026-12-19
+
+Alpha. Harnesses are found when Kameo starts outside a terminal.
+
+- Codex usage checks no longer fail with "The Codex executable was not found" when `codex` works in your terminal. Apps started from Finder, the Dock, or login on macOS, and from many Linux desktop sessions, get a minimal `PATH` without folders such as `~/.local/bin`. When a harness is not on Kameo's own `PATH`, Kameo now searches the `PATH` your login shell sets up, then the usual install folders (such as `~/.local/bin`, Homebrew, npm, Volta, Bun, and pnpm; on Windows, the matching per-user folders after the saved user and system `PATH`). This applies to usage checks, launches, and sign-ins for every harness.
+- The harness receives the same wider `PATH`, so npm-installed commands find `node` and the tools they run.
+- Linux: terminals opened from the desktop receive your login shell's `PATH`.
+- The login shell is asked only when needed, for at most 10 seconds, and its answer is reused for five minutes. Kameo never starts it when it already runs in a terminal. `ExecutableResolver.ResolveAsync` and `LoginShellPath` in `Kameo.Core` implement the search.
+
 ## [0.2.6] - 2026-12-09
 
 Alpha. Sort profiles by usage.

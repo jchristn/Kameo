@@ -2,6 +2,8 @@ namespace Kameo.Desktop
 {
     using System;
     using System.IO;
+    using System.Threading;
+    using System.Threading.Tasks;
     using Avalonia;
     using Kameo.Core;
 
@@ -20,7 +22,11 @@ namespace Kameo.Desktop
                     return 0;
                 }
                 if (File.Exists(Path.Combine(store.Root, "stop.request"))) File.Delete(Path.Combine(store.Root, "stop.request"));
+                // Linux terminals run the CLI without a shell. Read the login shell's PATH now so launches need not wait for it.
+                using CancellationTokenSource closing = new CancellationTokenSource();
+                if (OperatingSystem.IsLinux()) _ = Task.Run(() => LoginShellPath.GetAsync(closing.Token), closing.Token);
                 BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+                closing.Cancel();
                 return 0;
             }
             catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)

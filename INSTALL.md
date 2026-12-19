@@ -15,11 +15,12 @@ pass on). Your operating system may warn that the developer is unidentified. Tha
 damaged; to confirm a file is the one published, check it against `SHA256SUMS`.
 
 Kameo does not install the agent harnesses (Claude Code, Codex, Antigravity, Mux). Install those separately and keep
-their commands on `PATH`, or set an executable path in each profile.
+their commands on `PATH`, or set an executable path in each profile. Kameo finds commands on the `PATH` your login shell
+sets up even when it starts from Finder, the Dock, or at login.
 
 ## Which file to download
 
-Replace `<version>` with the release version, for example `0.2.6`.
+Replace `<version>` with the release version, for example `0.2.7`.
 
 | Platform | File | What it installs |
 | --- | --- | --- |

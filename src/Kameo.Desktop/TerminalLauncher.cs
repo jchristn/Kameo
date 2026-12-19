@@ -61,6 +61,9 @@ namespace Kameo.Desktop
                 info.ArgumentList.Add(Path.GetFileName(terminal) == "gnome-terminal" ? "--" : "-e");
                 info.ArgumentList.Add(cli);
                 foreach (string argument in args) info.ArgumentList.Add(argument);
+                // The terminal runs the CLI without a shell, so hand it the login shell's PATH read at startup.
+                string? shellPath = LoginShellPath.Cached;
+                if (shellPath != null) info.Environment["PATH"] = shellPath;
                 Process.Start(info)?.Dispose();
             }
         }

@@ -12,7 +12,7 @@
 | `Test.Desktop` | Touchstone UI workflows and native lifecycle smoke testing |
 | `Test.Harness` | Disposable synthetic child executable for argument, environment, exit-code and cancellation tests |
 
-There is no HTTP server, remote account service, database server, or web dashboard. The only outbound requests Kameo makes itself are Claude usage checks, run on demand and every 15 minutes while the desktop is open, and the Claude sign-in renewal they trigger for idle profiles (see Plan usage). The backend reference's HTTP, multitenancy, Docker, REST/MCP, Postman, and four database-provider requirements do not apply to this local filesystem application. Unsigned installers for Windows, macOS, and Linux (x64 and ARM64) are built by `Kameo.Publisher` from `publisher.json` and published on GitHub Releases; see `INSTALL.md` and `RELEASING.md`. Installed layouts put `kameo` beside the desktop executable (Program Files, `Kameo.app/Contents/MacOS`, `/opt/kameo`), and the desktop looks there first. Users can also build the CLI as a local `Kameo.Cli` .NET tool package and install the `kameo` command for their user; this does not install or update the desktop. Source version is `0.2.6`, with alpha status in documentation and the UI.
+There is no HTTP server, remote account service, database server, or web dashboard. The only outbound requests Kameo makes itself are Claude usage checks, run on demand and every 15 minutes while the desktop is open, and the Claude sign-in renewal they trigger for idle profiles (see Plan usage). The backend reference's HTTP, multitenancy, Docker, REST/MCP, Postman, and four database-provider requirements do not apply to this local filesystem application. Unsigned installers for Windows, macOS, and Linux (x64 and ARM64) are built by `Kameo.Publisher` from `publisher.json` and published on GitHub Releases; see `INSTALL.md` and `RELEASING.md`. Installed layouts put `kameo` beside the desktop executable (Program Files, `Kameo.app/Contents/MacOS`, `/opt/kameo`), and the desktop looks there first. Users can also build the CLI as a local `Kameo.Cli` .NET tool package and install the `kameo` command for their user; this does not install or update the desktop. Source version is `0.2.7`, with alpha status in documentation and the UI.
 
 ## Storage and concurrency
 
@@ -27,6 +27,8 @@ Vendor-native JSON is intentionally unmanaged third-party payload data. Kameo va
 Deletion removes local profile data and selection. It does not revoke a provider token or sign out the original imported account. A failed filesystem deletion may require cleanup before retrying; SQLite rolls back the metadata deletion. Deleting native Claude profiles on macOS also deletes their directory-scoped Keychain entry.
 
 ## Harness contracts
+
+`ExecutableResolver.ResolveAsync` finds the harness for launches, sign-ins, and usage checks. It searches the process `PATH` first (on Windows, also the saved user and system `PATH`). If the command, or the `env` interpreter its script names, is missing, it searches the login shell's `PATH`, then the process `PATH`, then the usual install folders, and gives the child that combined `PATH`. `LoginShellPath` runs `$SHELL -i -l -c` with a 10-second limit, reads only `PATH` between markers, and caches the result for five minutes. It does nothing on Windows or when the process has a controlling terminal, because an interactive child shell could take the terminal over. On Linux the desktop reads it at startup and passes it to the terminals it opens.
 
 ### Claude Code
 
