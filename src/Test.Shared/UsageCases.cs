@@ -238,7 +238,7 @@ namespace Test.Shared
             {
                 FakeHttpHandler handler = new FakeHttpHandler(_ => throw new InvalidOperationException("Network must not be used."));
                 using UsageService service = Service(fixture, handler);
-                foreach (Profile profile in new[] { fixture.Add(HarnessKind.Claude, "Claude key"), fixture.Add(HarnessKind.Codex, "Codex key"), fixture.Add(HarnessKind.Antigravity, "Google", CredentialKind.Native), fixture.Add(HarnessKind.Mux, "Mux", CredentialKind.Native) })
+                foreach (Profile profile in new[] { fixture.Add(HarnessKind.Claude, "Claude key"), fixture.Add(HarnessKind.Codex, "Codex key"), fixture.Add(HarnessKind.Antigravity, "Google key"), fixture.Add(HarnessKind.Mux, "Mux", CredentialKind.Native) })
                 {
                     UsageReport report = await service.ReadAsync(profile.Id, false, cancellationToken).ConfigureAwait(false);
                     Fixture.Check(report.Status == UsageStatus.NotApplicable && !UsageService.Supports(profile), profile.Name + " should not report plan usage.");
@@ -411,6 +411,72 @@ namespace Test.Shared
                 Fixture.Check(UsageFormat.Observed(live, now).StartsWith("Live, ", StringComparison.Ordinal) && UsageFormat.Observed(logged, now).StartsWith("Last session, ", StringComparison.Ordinal)
                     && UsageFormat.Observed(new UsageReport(), now) == "", "Observation text changed.");
             });
+            Add("AntigravityUsageRunsIsolatedCommand", async (fixture, cancellationToken) =>
+            {
+                Profile profile = AntigravityProfile(fixture, AntigravityOutput, "1.5.22");
+                string directory = fixture.Store.ProfileDirectory(profile.Id);
+                // An open session holds a shared lease and does not block the check.
+                using (FileStream session = fixture.Store.AcquireSessionLease(profile.Id))
+                {
+                    UsageReport report = await ReadAsync(new UsageService(fixture.Store), profile.Id, false, cancellationToken).ConfigureAwait(false);
+                    Fixture.Check(report.Status == UsageStatus.Available && report.Source == UsageSource.Live && report.Message.Length == 0, "Antigravity usage failed: " + report.Message);
+                    Fixture.Check(string.Join("|", report.Windows.Select(window => window.Label + "=" + UsageFormat.Percent(window.UsedPercent))) == "Gemini 5-hour=10%|Gemini Weekly=25%|Claude and GPT 5-hour=0%|Claude and GPT Weekly=100%",
+                        "Wrong Antigravity windows: " + string.Join("|", report.Windows.Select(window => window.Label + "=" + window.UsedPercent.ToString(CultureInfo.InvariantCulture))));
+                    Fixture.Check(report.PeakPercent == 100 && report.Windows[0].ResetsAt == new DateTimeOffset(2026, 12, 19, 22, 59, 22, TimeSpan.Zero) && report.Windows[2].ResetsAt == null && report.Windows[1].WindowMinutes == 10080, "Peak, reset times or window lengths are wrong.");
+                }
+                JsonNode capture = JsonNode.Parse(File.ReadAllText(Path.Combine(directory, "usage-capture.json")))!;
+                string arguments = string.Join(" ", capture["arguments"]!.AsArray().Select(node => node!.GetValue<string>()));
+                Fixture.Check(arguments == "--gemini_dir " + directory + " --settings {\"modelProvider\":\"\"} usage --json", "Usage arguments are wrong: " + arguments);
+                Fixture.Check(Same(capture["cwd"]!.GetValue<string>(), directory) && capture["ssh"]!.GetValue<string>().Length > 0 && capture["geminiKey"] == null, "The usage command was not isolated to the profile.");
+                using FileStream exclusive = fixture.Store.AcquireLease(profile.Id);
+                UsageReport busy = await ReadAsync(new UsageService(fixture.Store), profile.Id, false, cancellationToken).ConfigureAwait(false);
+                Fixture.Check(busy.Status == UsageStatus.InUse, "An exclusive sign-in or edit should block the check.");
+            });
+            Add("AntigravityUsageFailuresAreReportedSafely", async (fixture, cancellationToken) =>
+            {
+                Profile profile = AntigravityProfile(fixture, "signin", "1.5.21");
+                string directory = fixture.Store.ProfileDirectory(profile.Id);
+                async Task Expect(UsageStatus status, string message, bool offline = false)
+                {
+                    UsageReport report = await ReadAsync(new UsageService(fixture.Store, null, null, null, TimeSpan.FromSeconds(2)), profile.Id, offline, cancellationToken).ConfigureAwait(false);
+                    Fixture.Check(report.Status == status && report.Message.Contains(message, StringComparison.Ordinal) && !report.Message.Contains("synthetic", StringComparison.Ordinal), "Expected " + status + " (" + message + "): " + report.Status + " " + report.Message);
+                }
+                await Expect(UsageStatus.Unavailable, "1.5.22 or later").ConfigureAwait(false);
+                Fixture.Check(!File.Exists(Path.Combine(directory, "usage-capture.json")), "An older CLI must not receive the usage command.");
+                await Expect(UsageStatus.NotChecked, "live check", true).ConfigureAwait(false);
+                File.WriteAllText(Path.Combine(fixture.Root, "probe-version.txt"), "1.6.1");
+                await Expect(UsageStatus.Expired, "Sign in again").ConfigureAwait(false);
+                foreach (string output in new[] { "fail", "not json", "{}", "[]", "{\"command\":{\"data\":{\"groups\":7}}}" })
+                {
+                    File.WriteAllText(Path.Combine(directory, "fixture-usage.txt"), output);
+                    await Expect(UsageStatus.Unavailable, "Antigravity").ConfigureAwait(false);
+                }
+                File.WriteAllText(Path.Combine(directory, "fixture-usage.txt"), "hang");
+                await Expect(UsageStatus.Unavailable, "in time").ConfigureAwait(false);
+                using (FileStream released = fixture.Store.AcquireLease(profile.Id)) { }
+                profile.Executable = Path.Combine(fixture.Root, "missing-agy"); fixture.Store.Update(profile);
+                await Expect(UsageStatus.Unavailable, "not found").ConfigureAwait(false);
+                Profile signedOut = fixture.Add(HarnessKind.Antigravity, "Signed out", CredentialKind.Native);
+                Fixture.Check((await ReadAsync(new UsageService(fixture.Store), signedOut.Id, false, cancellationToken).ConfigureAwait(false)).Status == UsageStatus.SignedOut, "A missing login should be signed out.");
+            });
+            cases.Add(KameoSuites.Case("Usage", "AntigravityUsageToleratesPartialLimits", fixture =>
+            {
+                Profile profile = new Profile { Harness = HarnessKind.Antigravity, Name = "Google", Kind = CredentialKind.Native };
+                UsageReport report = AntigravityUsage.Report(profile, "{\"command\":{\"data\":{\"groups\":[{\"name\":\"Info only\"},{\"name\":\"Gemini Models\",\"buckets\":["
+                    + "{\"name\":\"Request Limit Remaining\",\"window\":\"3h\",\"remaining_amount\":\"1200\"},{\"name\":\"Unknown Remaining\",\"window\":\"weekly\"},{\"name\":\"Off\",\"disabled\":true,\"remaining_fraction\":0},"
+                    + "{\"name\":\"Burst Limit Remaining\",\"window\":\"odd\",\"remaining_fraction\":1.5,\"reset_time\":\"never\"},7]}]}}}", DateTimeOffset.UtcNow);
+                Fixture.Check(report.Status == UsageStatus.Available && report.Windows.Count == 1 && report.Windows[0].Label == "Gemini Burst Limit" && report.Windows[0].UsedPercent == 0 && report.Windows[0].ResetsAt == null, "Partial limits were misread.");
+                Fixture.Check(report.Detail == "Gemini 3-hour: 1,200 remaining", "Counted limits are missing: " + report.Detail);
+                UsageReport empty = AntigravityUsage.Report(profile, "{\"command\":{\"data\":{\"groups\":[{\"name\":\"Workspace AI Credits\"}]}}}", DateTimeOffset.UtcNow);
+                Fixture.Check(empty.Windows.Count == 0 && empty.Message.Contains("no plan limits", StringComparison.Ordinal) && UsageService.LeastUsed(new[] { empty }) == null, "Plans without metered limits should say so.");
+                Fixture.Check(HarnessCatalog.SupportsUsage(HarnessKind.Antigravity) && !HarnessCatalog.RefreshesUsageInBackground(HarnessKind.Antigravity) && HarnessCatalog.RefreshesUsageInBackground(HarnessKind.Codex), "Antigravity usage must not be checked on a timer.");
+            }));
+            Add("AntigravityCliUsage", async (fixture, cancellationToken) =>
+            {
+                AntigravityProfile(fixture, AntigravityOutput, "1.6.0");
+                CliResult text = await CliCases.RunAsync(fixture, new[] { "usage", "antigravity" }, null, cancellationToken).ConfigureAwait(false);
+                Fixture.Check(text.ExitCode == 0 && text.Output.Contains("Antigravity  Google Work", StringComparison.Ordinal) && text.Output.Contains("Claude and GPT Weekly  100%", StringComparison.Ordinal), "CLI Antigravity usage is wrong: " + text.Output + text.Error);
+            });
             Add("CliReportsUsage", async (fixture, cancellationToken) =>
             {
                 Profile profile = CodexProfile(fixture);
@@ -430,7 +496,7 @@ namespace Test.Shared
                 CliResult flag = await CliCases.RunAsync(fixture, new[] { "usage", "--bogus" }, null, cancellationToken).ConfigureAwait(false);
                 Fixture.Check(mux.ExitCode != 0 && flag.ExitCode != 0, "Unsupported usage targets should fail.");
             });
-            return new TestSuiteDescriptor("Usage", "Claude Code and Codex plan usage without contacting providers", cases);
+            return new TestSuiteDescriptor("Usage", "Claude Code, Codex, and Antigravity plan usage without contacting providers", cases);
         }
 
         private static async Task<UsageReport> ReadAsync(UsageService service, string id, bool offline, CancellationToken cancellationToken)
@@ -458,6 +524,22 @@ namespace Test.Shared
         {
             Profile profile = fixture.Store.Create(new Profile { Harness = HarnessKind.Codex, Name = "Work", Kind = CredentialKind.Native, Executable = executable });
             new CredentialFiles(fixture.Store).ImportText(profile.Id, CredentialCases.Document(HarnessKind.Codex));
+            return profile;
+        }
+
+        // The shape printed by agy 1.5.32, with synthetic figures.
+        private const string AntigravityOutput = "{\"status\":\"SUCCESS\",\"response\":\"\",\"command\":{\"name\":\"usage\",\"data\":{\"description\":\"\",\"groups\":["
+            + "{\"name\":\"Gemini Models\",\"buckets\":[{\"id\":\"gemini-weekly\",\"name\":\"Weekly Limit Remaining\",\"window\":\"weekly\",\"remaining_fraction\":0.75,\"reset_time\":\"2026-12-23T23:12:57Z\"},"
+            + "{\"id\":\"gemini-5h\",\"name\":\"Five Hour Limit Remaining\",\"window\":\"5h\",\"remaining_fraction\":0.9,\"reset_time\":\"2026-12-19T22:59:22Z\"}]},"
+            + "{\"name\":\"Claude and GPT models\",\"buckets\":[{\"id\":\"3p-weekly\",\"name\":\"Weekly Limit Remaining\",\"window\":\"weekly\",\"remaining_fraction\":0},"
+            + "{\"id\":\"3p-5h\",\"name\":\"Five Hour Limit Remaining\",\"window\":\"5h\",\"remaining_fraction\":1}]}]}}}";
+
+        private static Profile AntigravityProfile(Fixture fixture, string output, string version)
+        {
+            Profile profile = fixture.Store.Create(new Profile { Harness = HarnessKind.Antigravity, Name = "Google Work", Kind = CredentialKind.Native, Executable = Fixture.Probe() });
+            new CredentialFiles(fixture.Store).ImportText(profile.Id, CredentialCases.Document(HarnessKind.Antigravity));
+            File.WriteAllText(Path.Combine(fixture.Store.ProfileDirectory(profile.Id), "fixture-usage.txt"), output);
+            File.WriteAllText(Path.Combine(fixture.Root, "probe-version.txt"), version);
             return profile;
         }
 

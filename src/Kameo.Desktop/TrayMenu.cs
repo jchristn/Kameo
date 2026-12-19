@@ -11,7 +11,7 @@ namespace Kameo.Desktop
 
     /// <summary>
     /// Builds the tray icon's native menu: a disabled version line, About and Manage Profiles..., for each harness a Lowest
-    /// usage launcher (Claude Code and Codex with two or more native logins) and a submenu per profile with Launch... and
+    /// usage launcher (Claude Code, Codex, and Antigravity with two or more native logins) and a submenu per profile with Launch... and
     /// Use as default, Add Profile..., Start at Login, a Help submenu, and Quit. Every launch opens the launch options
     /// dialog, without the manager window unless a failure must be reported.
     /// </summary>
@@ -107,7 +107,7 @@ namespace Kameo.Desktop
             Menu.Add(NativeMenus.Item("Quit Kameo", _Quit));
         }
 
-        /// <summary>The tray's version line, such as "Kameo v0.2.7".</summary>
+        /// <summary>The tray's version line, such as "Kameo v1.0.0".</summary>
         /// <returns>The product name and version.</returns>
         internal static string VersionLine()
         {

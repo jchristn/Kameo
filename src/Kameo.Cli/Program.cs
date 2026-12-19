@@ -44,7 +44,7 @@ namespace Kameo.Cli
         private static async Task<int> ExecuteAsync(string[] args, CancellationToken cancellationToken)
         {
             if (args.Length == 0 || args[0] is "help" or "--help" or "-h") { Help(); return 0; }
-            if (args[0] == "--version") { Console.WriteLine(ProductInfo.Name + " " + ProductInfo.Version + " (" + ProductInfo.Stage + ")"); return 0; }
+            if (args[0] == "--version") { Console.WriteLine(ProductInfo.Name + " " + ProductInfo.Version); return 0; }
             string? root = null;
             if (args[0] == "--home") { Require(args, 3); root = args[1]; args = args[2..]; }
             ProfileStore store = new ProfileStore(root);
@@ -123,7 +123,7 @@ namespace Kameo.Cli
             bool offline = args.Contains("--offline", StringComparer.Ordinal);
             string[] targets = args.Skip(1).Where(argument => !argument.StartsWith("--", StringComparison.Ordinal)).ToArray();
             if (targets.Length > 1 || args.Skip(1).Any(argument => argument.StartsWith("--", StringComparison.Ordinal) && argument is not "--json" and not "--offline"))
-                throw new ArgumentException("Usage: kameo usage [claude|codex|ID] [--offline] [--json]");
+                throw new ArgumentException("Usage: kameo usage [claude|codex|antigravity|ID] [--offline] [--json]");
             using UsageService usage = new UsageService(store);
             IReadOnlyList<UsageReport> reports;
             bool single = targets.Length == 1 && targets[0].StartsWith("prf_", StringComparison.Ordinal);
@@ -131,23 +131,24 @@ namespace Kameo.Cli
             else
             {
                 HarnessKind? harness = targets.Length == 0 ? null : HarnessCatalog.Parse(targets[0]);
-                if (harness != null && !HarnessCatalog.SupportsUsage(harness.Value)) throw new ArgumentException("Plan usage is available for claude and codex.");
+                if (harness != null && !HarnessCatalog.SupportsUsage(harness.Value)) throw new ArgumentException("Plan usage is available for claude, codex, and antigravity.");
                 reports = await usage.ReadAllAsync(harness, offline, cancellationToken).ConfigureAwait(false);
             }
             if (json) { WriteUsageJson(reports); return 0; }
             List<UsageReport> shown = reports.Where(report => single || report.Status != UsageStatus.NotApplicable).ToList();
-            if (shown.Count == 0) { Console.WriteLine("No Claude Code or Codex native-login profiles. API-key profiles have no plan limits."); return 0; }
+            if (shown.Count == 0) { Console.WriteLine("No Claude Code, Codex, or Antigravity native-login profiles. API-key profiles have no plan limits."); return 0; }
             DateTimeOffset now = DateTimeOffset.UtcNow;
             foreach (UsageReport report in shown)
             {
                 string heading = HarnessCatalog.Name(report.Harness) + "  " + report.ProfileName + (report.Plan.Length > 0 ? "  (" + report.Plan + ")" : "");
                 string observed = UsageFormat.Observed(report, now);
                 Console.WriteLine(observed.Length > 0 ? heading + "  " + observed : heading);
+                int width = report.Windows.Select(window => window.Label.Length + 1).Append(16).Max();
                 foreach (UsageWindow window in report.Windows)
                 {
                     int filled = (int)Math.Round(Math.Clamp(window.UsedPercent, 0, 100) / 5, MidpointRounding.AwayFromZero);
                     string reset = UsageFormat.Reset(window.ResetsAt, now);
-                    Console.WriteLine("  " + window.Label.PadRight(16) + UsageFormat.Percent(window.UsedPercent).PadLeft(5) + "  [" + new string('#', filled) + new string('-', 20 - filled) + "]" + (reset.Length > 0 ? "  " + reset : ""));
+                    Console.WriteLine("  " + window.Label.PadRight(width) + UsageFormat.Percent(window.UsedPercent).PadLeft(5) + "  [" + new string('#', filled) + new string('-', 20 - filled) + "]" + (reset.Length > 0 ? "  " + reset : ""));
                 }
                 string account = UsageFormat.Account(report);
                 if (account.Length > 0) Console.WriteLine("  " + account);
@@ -211,7 +212,7 @@ namespace Kameo.Cli
             if (index + 1 >= args.Length) throw new ArgumentException("Missing value for " + name + ".");
             return args[index + 1];
         }
-        private static void Help() => Console.WriteLine(ProductInfo.Name + " " + ProductInfo.Version + " (" + ProductInfo.Stage + ") - switch identities, keep your workflow." + Environment.NewLine + """
+        private static void Help() => Console.WriteLine(ProductInfo.Name + " " + ProductInfo.Version + " - switch identities, keep your workflow." + Environment.NewLine + """
 
             kameo [--home PATH] COMMAND
               list                                     List profiles (* = selected)
@@ -227,7 +228,7 @@ namespace Kameo.Cli
               import-current ID                        Import an existing local login
               login ID [-- --device-auth]               Native login (Mux: setup)
               mux-config ID ADAPTER URL MODEL          Configure a Mux API-key endpoint
-              usage [claude|codex|ID] [--offline] [--json]
+              usage [claude|codex|antigravity|ID] [--offline] [--json]
                                                        Show plan limits for native logins
               run HARNESS -- [ARGS...]                 Launch the selected profile
               run-profile ID -- [ARGS...]              Launch a specific profile
@@ -237,7 +238,7 @@ namespace Kameo.Cli
             Antigravity Google accounts require CLI 1.5.7 or later; paste browser codes into its terminal.
             Antigravity also supports API keys. Mux opens its endpoint setup wizard.
             Run with --device-auth only for Codex. Harnesses must already be installed.
-            usage contacts Claude with the saved login and starts codex app-server; --offline reads only Codex session logs.
+            usage contacts Claude with the saved login and starts codex app-server or agy usage; --offline reads only Codex session logs.
             """);
     }
 }

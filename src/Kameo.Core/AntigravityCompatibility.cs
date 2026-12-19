@@ -42,7 +42,9 @@ namespace Kameo.Core
         /// <param name="version">The CLI's version output. Must not be null.</param>
         /// <returns>True for an accepted release; false when no version number is found or it is too old.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="version"/> is null.</exception>
-        public static bool IsSupported(string version)
+        public static bool IsSupported(string version) => IsAtLeast(version, MinimumVersion);
+
+        private static bool IsAtLeast(string version, Version minimum)
         {
             ArgumentNullException.ThrowIfNull(version);
             Match match = _VersionNumber.Match(version);
@@ -52,11 +54,19 @@ namespace Kameo.Core
                 return false;
             int patch = 0;
             if (match.Groups[3].Success && !int.TryParse(match.Groups[3].Value, NumberStyles.None, CultureInfo.InvariantCulture, out patch)) return false;
-            return new Version(major, minor, patch) >= Normalize(MinimumVersion);
+            return new Version(major, minor, patch) >= Normalize(minimum);
         }
 
         /// <summary>Runs a bounded version probe using the profile's isolated environment, with a five-second timeout.</summary>
         public static async Task VerifyAsync(ProcessStartInfo configured, string directory, CancellationToken cancellationToken)
+        {
+            if (!await ReportsAtLeastAsync(configured, directory, MinimumVersion, cancellationToken).ConfigureAwait(false))
+                throw new InvalidOperationException(Message());
+        }
+
+        /// <summary>Runs the version probe and reports whether the CLI is at least <paramref name="minimum"/>.</summary>
+        /// <exception cref="InvalidOperationException">The probe timed out or printed too much.</exception>
+        internal static async Task<bool> ReportsAtLeastAsync(ProcessStartInfo configured, string directory, Version minimum, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(configured);
             cancellationToken.ThrowIfCancellationRequested();
@@ -78,8 +88,7 @@ namespace Kameo.Core
                 Task<string> output = ReadBoundedAsync(process.StandardOutput, timeout.Token);
                 Task<string> error = ReadBoundedAsync(process.StandardError, timeout.Token);
                 await Task.WhenAll(output, error, process.WaitForExitAsync(timeout.Token)).ConfigureAwait(false);
-                if (process.ExitCode != 0 || !IsSupported(await output.ConfigureAwait(false)))
-                    throw new InvalidOperationException(Message());
+                return process.ExitCode == 0 && IsAtLeast(await output.ConfigureAwait(false), minimum);
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             { throw new InvalidOperationException("Antigravity's version check timed out. No account session was started. Verify the profile executable and try again."); }

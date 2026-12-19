@@ -37,7 +37,7 @@ namespace Kameo.Desktop
         /// <summary>How long a usage result is reused before navigation checks that login again.</summary>
         internal static readonly TimeSpan UsageCacheDuration = TimeSpan.FromMinutes(15);
 
-        /// <summary>How often usage for every harness's native logins is refreshed in the background.</summary>
+        /// <summary>How often usage for Claude Code and Codex native logins is refreshed in the background.</summary>
         internal static readonly TimeSpan UsageRefreshInterval = UsageCacheDuration;
 
         // A background refresh rechecks logins at least this old, so a check that finished a moment after the
@@ -180,7 +180,7 @@ namespace Kameo.Desktop
                 return await closed.Task;
         }
 
-        /// <summary>Whether a harness offers Launch lowest usage: Claude Code or Codex with at least two native logins.</summary>
+        /// <summary>Whether a harness offers Launch lowest usage: Claude Code, Codex, or Antigravity with at least two native logins.</summary>
         internal static bool OffersLowestUsage(HarnessKind harness, IEnumerable<Profile> profiles) =>
             HarnessCatalog.SupportsUsage(harness) && profiles.Count(profile => profile.Harness == harness && UsageService.Supports(profile)) > 1;
 
@@ -375,7 +375,7 @@ namespace Kameo.Desktop
             Grid.SetRow(navigation, 1); panel.Children.Add(navigation);
             StackPanel bottom = Ui.Stack(
                 Ui.Button("Appearance...", ShowAppearance),
-                Ui.Text("v" + ProductInfo.Version + " · " + ProductInfo.Stage, 10, Palette.Muted));
+                Ui.Text("v" + ProductInfo.Version, 10, Palette.Muted));
             Grid.SetRow(bottom, 2); panel.Children.Add(bottom);
             return new Border { Background = Palette.Sidebar, BorderBrush = Palette.Border, BorderThickness = new Thickness(0, 0, 1, 0), Child = panel };
         }
@@ -565,12 +565,12 @@ namespace Kameo.Desktop
         internal bool RefreshesUsageInBackground => _UsageTimer.IsEnabled && _UsageTimer.Interval == UsageRefreshInterval;
 
         /// <summary>
-        /// Refreshes usage for every harness that reports it, on screen or not, without reporting configuration
+        /// Refreshes usage for every harness that allows timed checks, on screen or not, without reporting configuration
         /// problems. Runs every <see cref="UsageRefreshInterval"/>.
         /// </summary>
         internal async Task RefreshUsageInBackgroundAsync(CancellationToken cancellationToken)
         {
-            foreach (HarnessKind harness in HarnessCatalog.All.Where(HarnessCatalog.SupportsUsage))
+            foreach (HarnessKind harness in HarnessCatalog.All.Where(HarnessCatalog.RefreshesUsageInBackground))
                 await CheckUsageAsync(harness, _BackgroundRefreshAge, false, cancellationToken);
         }
 
@@ -578,7 +578,7 @@ namespace Kameo.Desktop
         {
             if (!HarnessCatalog.SupportsUsage(harness))
             {
-                if (force) Report("Plan usage is available for Claude Code and Codex native logins.");
+                if (force) Report("Plan usage is available for Claude Code, Codex, and Antigravity native logins.");
                 return;
             }
             List<Profile> natives;

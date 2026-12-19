@@ -1,12 +1,24 @@
 # Changelog
 
-All notable changes to Kameo are recorded here. Versions follow [Semantic Versioning](https://semver.org); every 0.x.y release is an alpha.
+All notable changes to Kameo are recorded here. Versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-19
+
+Antigravity plan usage, and the first stable release.
+
+- Antigravity Google account profiles show plan usage like Claude Code and Codex: a bar, percentage used, and reset time for each model group's 5-hour and weekly limits, with the sort dropdown, **Refresh usage**, **Launch lowest usage**, and the tray's **Lowest usage...**. `kameo usage antigravity` prints the same, and `kameo usage` includes it.
+- Usage comes from the profile's own `agy usage --json` and requires Antigravity CLI 1.5.22 or later. Antigravity handles sign-in and token refresh; Kameo does not read the token or contact Google.
+- Antigravity is checked when you open its tab, refresh, use lowest usage, or run `kameo usage`. It is not part of the 15-minute background refresh and has no `--offline` figures.
+- Starting an Antigravity session or usage check no longer rewrites the profile's `settings.json` when nothing in it changes.
+- `kameo --version`, the sidebar, and the About window show the version alone. `ProductInfo.Stage` is removed from `Kameo.Core`.
+- `kameo usage` aligns its columns when a limit has a long name.
+- Documentation and screenshots are updated for 1.0.0.
+
 ## [0.2.7] - 2026-12-19
 
-Alpha. Harnesses are found when Kameo starts outside a terminal.
+Harnesses are found when Kameo starts outside a terminal.
 
 - Codex usage checks no longer fail with "The Codex executable was not found" when `codex` works in your terminal. Apps started from Finder, the Dock, or login on macOS, and from many Linux desktop sessions, get a minimal `PATH` without folders such as `~/.local/bin`. When a harness is not on Kameo's own `PATH`, Kameo now searches the `PATH` your login shell sets up, then the usual install folders (such as `~/.local/bin`, Homebrew, npm, Volta, Bun, and pnpm; on Windows, the matching per-user folders after the saved user and system `PATH`). This applies to usage checks, launches, and sign-ins for every harness.
 - The harness receives the same wider `PATH`, so npm-installed commands find `node` and the tools they run.
@@ -15,13 +27,13 @@ Alpha. Harnesses are found when Kameo starts outside a terminal.
 
 ## [0.2.6] - 2026-12-09
 
-Alpha. Sort profiles by usage.
+Sort profiles by usage.
 
 - Desktop: Claude Code and Codex have a sort dropdown beside the search box with **Utilization Ascending**, **Utilization Descending**, **Reset Ascending**, and **Reset Descending**. Utilization is the percentage used at each login's tightest limit, and reset is when that limit resets. Profiles without usage, such as API keys or signed-out logins, are listed last in name order. Each harness remembers its own choice (the `profile-sort-<command>` preference), so returning to that harness or reopening Kameo shows the same order. The default is Utilization Ascending. `ProfileSorting` and `ProfileSortOrder` in `Kameo.Core` implement the orders.
 
 ## [0.2.5] - 2026-11-29
 
-Alpha. Compact profile cards.
+Compact profile cards.
 
 - Desktop: profile cards are more compact, so three or four profiles fit in the default window. The name, login status and badge share one line, each usage window is a single row with its bar, the plan and account details share one line, and card buttons are slightly smaller.
 - Desktop: the tray menu opens with the running version, such as `Kameo v0.2.5`, like the Mux and Armada trays.
@@ -32,13 +44,13 @@ Alpha. Compact profile cards.
 
 ## [0.2.4] - 2026-11-28
 
-Alpha. A fresh Claude sign-in is no longer hidden by a stale Keychain item.
+A fresh Claude sign-in is no longer hidden by a stale Keychain item.
 
 - macOS: Kameo reads a profile's Keychain login stored under your user name first, as Claude Code does. A stale item Claude had saved under another name (such as `unknown`) with the same service could hide a fresh sign-in, so usage kept saying the saved login had no access token. Deleting a profile removes every item with its service.
 
 ## [0.2.3] - 2026-11-28
 
-Alpha. Claude sign-ins you can recover without closing sessions.
+Claude sign-ins you can recover without closing sessions.
 
 - Claude Code sign-in works while sessions for that profile are open. When Claude clears a profile's login after a rejected renewal, **Sign in** no longer says the profile is in use; launches of that profile wait until the sign-in finishes, and sessions for other profiles are unaffected. Codex, Antigravity and Mux sign-in still need the profile's sessions closed.
 - On macOS, every Claude usage check, including the desktop's 15-minute background check, saves the Keychain login to the profile file while sessions run, and puts back a login Claude cleared (once per saved version), instead of only at launch and exit.
@@ -47,13 +59,13 @@ Alpha. Claude sign-ins you can recover without closing sessions.
 
 ## [0.2.2] - 2026-11-27
 
-Alpha. Antigravity version support.
+Antigravity version support.
 
 - Antigravity Google account profiles accept any CLI release from 1.5.7 on, including new minor and major versions such as 1.6 and 2.0. Only releases older than 1.5.7 are rejected. Kameo also finds the version number inside decorated output such as `agy version 1.6.3 (build abc123)`. The minimum is `AntigravityCompatibility.MinimumVersion`.
 
 ## [0.2.1] - 2026-11-27
 
-Alpha. Code-standard compliance; no behavior changes for users.
+Code-standard compliance; no behavior changes for users.
 
 - The version shown by `kameo --version`, the desktop About window and sidebar, and Kameo's outbound user agents now comes from the build, so a release changes it in one place.
 - Removed every `partial` type. Regular expressions are constructed once at startup instead of source-generated, and `publisher.json` is read by a hand-written mapper that keeps native AOT support and now names the exact property when a value is unknown or has the wrong type.
@@ -63,7 +75,7 @@ Alpha. Code-standard compliance; no behavior changes for users.
 
 ## [0.2.0] - 2026-11-26
 
-Alpha. Sign-ins that stay valid, and launch options.
+Sign-ins that stay valid, and launch options.
 
 - Idle Claude Code sign-ins no longer expire between sessions. When a usage check finds a sign-in within 30 minutes of expiring, or Anthropic rejects it, Kameo renews it as Claude Code does and saves the rotated tokens to the profile file and its macOS Keychain entry. Profiles with an open session are left to Claude Code, so renewal never invalidates a running session's tokens. A revoked sign-in now says to sign in again.
 - Launching opens a dialog with the folder and a permission level, replacing **Launch in...**. Levels map to each harness's flags, including Claude Code's `--dangerously-skip-permissions`, Codex's `--dangerously-bypass-approvals-and-sandbox`, and Mux's `--yolo`, with a warning for the bypass levels. The last level per harness is remembered, and the folder can be saved as the new default. Cards, the Profiles menu, **Launch lowest usage**, and the tray's **Launch...** and **Lowest usage...** all use it; tray launches show only the dialog.
@@ -71,14 +83,14 @@ Alpha. Sign-ins that stay valid, and launch options.
 
 ## [0.1.2] - 2026-11-25
 
-Alpha. Automatic usage refresh.
+Automatic usage refresh.
 
 - The desktop refreshes plan usage for every Claude Code and Codex native login in the background every 15 minutes, matching the usage cache, including while the window is hidden in the tray. Usage is current when you return, and a login that needs to sign in again shows up without clicking **Refresh usage**.
 - The usage status line now reads "{harness} usage checked at {time}" in local time.
 
 ## [0.1.1] - 2026-11-24
 
-Alpha. Windows sign-in fixes.
+Windows sign-in fixes.
 
 - Windows: the npm-shim launcher now targets a shim's actual invocation line, so `codex` (whose `.cmd` probes for a bundled `node.exe` before the exec line) is no longer mistaken for Node and run as a syntax check.
 - Windows: harness executables are also resolved from the persisted user and machine PATH, not only the running process's copy, so a CLI added to PATH after Kameo started (such as Antigravity's `agy`) is found without restarting.
@@ -86,7 +98,7 @@ Alpha. Windows sign-in fixes.
 
 ## [0.1.0] - 2026-11-24
 
-Alpha. Initial release.
+Initial release.
 
 - Windows: show the Kameo logo in the main window's taskbar entry and title bar.
 - Windows: Sign in and Launch open through a `.cmd` launcher that keeps the console open after the session ends, matching the macOS behaviour. Errors are no longer flashed away before you can read them.

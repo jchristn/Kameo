@@ -27,7 +27,7 @@ namespace Kameo.Publisher
             return Validate(element.Value.Trim());
         }
 
-        /// <summary>Validates a semantic version string such as <c>1.4.0</c> or <c>0.6.0-alpha</c>.</summary>
+        /// <summary>Validates a semantic version string such as <c>1.4.0</c> or <c>2.0.0-rc.1</c>.</summary>
         /// <param name="version">The version to check.</param>
         /// <returns>The same version.</returns>
         /// <exception cref="PublisherException">The value is not MAJOR.MINOR.PATCH with an optional pre-release suffix.</exception>
@@ -40,7 +40,7 @@ namespace Kameo.Publisher
 
         /// <summary>Returns true when a version should be published as a GitHub pre-release.</summary>
         /// <param name="version">A validated semantic version.</param>
-        /// <param name="prereleaseBeforeOne">True to treat every 0.x.y version as alpha.</param>
+        /// <param name="prereleaseBeforeOne">True to treat every 0.x.y version as a pre-release.</param>
         /// <returns>True for a suffixed version, or a 0.x.y version when <paramref name="prereleaseBeforeOne"/> is set.</returns>
         public static bool IsPrerelease(string version, bool prereleaseBeforeOne)
         {

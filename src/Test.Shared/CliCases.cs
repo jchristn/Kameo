@@ -36,7 +36,7 @@ namespace Test.Shared
             {
                 Version? built = typeof(ProductInfo).Assembly.GetName().Version;
                 Fixture.Check(built != null && ProductInfo.Version == built.ToString(3) && ProductInfo.Version != "0.0.0", "The product version must come from the assembly version.");
-                Fixture.Check(ProductInfo.Name == "Kameo" && (ProductInfo.Version.StartsWith("0.", StringComparison.Ordinal) ? ProductInfo.Stage == "alpha" : ProductInfo.Stage.Length == 0), "Every 0.x release is labeled alpha.");
+                Fixture.Check(ProductInfo.Name == "Kameo", "The product name changed.");
                 return Task.CompletedTask;
             }),
             KameoSuites.Case("Cli", "UnknownCommandFails", async (fixture, cancellationToken) =>

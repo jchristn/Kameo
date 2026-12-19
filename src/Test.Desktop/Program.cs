@@ -618,7 +618,7 @@ namespace Test.Desktop
                         Check(checkedIds.Count == 8, "View > Refresh Usage should bypass the cache.");
                         Navigate(window, "Mux");
                         Click(view.Items.OfType<NativeMenuItem>().Single(item => item.Header == "Refresh Usage"));
-                        Check(Text(window).Contains("Plan usage is available for Claude Code and Codex", StringComparison.Ordinal) && checkedIds.Count == 8, "The menu should explain unsupported harnesses without checking.");
+                        Check(Text(window).Contains("Plan usage is available for Claude Code, Codex, and Antigravity", StringComparison.Ordinal) && checkedIds.Count == 8, "The menu should explain unsupported harnesses without checking.");
                     }
                     finally { window.Close(); }
                 });

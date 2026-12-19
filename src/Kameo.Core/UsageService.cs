@@ -9,8 +9,8 @@ namespace Kameo.Core
     using System.Threading.Tasks;
 
     /// <summary>
-    /// Reads subscription plan limits for native Claude Code and Codex profiles, and never logs credentials. A Claude Code
-    /// sign-in that is about to expire is renewed when no session is using its profile; Codex renews its own. Instances
+    /// Reads subscription plan limits for native Claude Code, Codex, and Antigravity profiles, and never logs credentials. A Claude Code
+    /// sign-in that is about to expire is renewed when no session is using its profile; Codex and Antigravity renew their own. Instances
     /// are safe for concurrent callers. Dispose the instance when finished; disposing never affects the process-wide
     /// HTTP client used by the public constructor.
     /// </summary>
@@ -23,7 +23,7 @@ namespace Kameo.Core
         private readonly Uri _TokenEndpoint;
         private readonly IClaudeKeychain? _Keychain;
         private readonly TimeProvider _Clock;
-        private readonly TimeSpan _CodexTimeout;
+        private readonly TimeSpan _ChildTimeout;
         private readonly bool _OwnsClient;
         private int _Disposed;
         private int _MaxConcurrentReads = 4;
@@ -32,7 +32,7 @@ namespace Kameo.Core
         public UsageService(ProfileStore store) : this(store, null, null, null, null, null, OperatingSystem.IsMacOS() ? new SecurityKeychain() : null) { }
 
         /// <summary>Creates a usage reader with substitutes. A null keychain reads and renews Claude logins in the profile file only.</summary>
-        internal UsageService(ProfileStore store, HttpMessageHandler? handler, Uri? claudeEndpoint, TimeProvider? clock, TimeSpan? codexTimeout,
+        internal UsageService(ProfileStore store, HttpMessageHandler? handler, Uri? claudeEndpoint, TimeProvider? clock, TimeSpan? childTimeout,
             Uri? tokenEndpoint = null, IClaudeKeychain? keychain = null)
         {
             _Store = store ?? throw new ArgumentNullException(nameof(store));
@@ -42,12 +42,12 @@ namespace Kameo.Core
             _TokenEndpoint = tokenEndpoint ?? ClaudeTokenRefresh.DefaultEndpoint;
             _Keychain = keychain;
             _Clock = clock ?? TimeProvider.System;
-            _CodexTimeout = codexTimeout ?? CodexUsage.LiveTimeout;
+            _ChildTimeout = childTimeout ?? CodexUsage.LiveTimeout;
         }
 
         /// <summary>
         /// The most profiles <see cref="ReadAllAsync"/> checks at once. Default 4, minimum 1, maximum 64. Higher values
-        /// finish a large profile list sooner but start more provider requests and Codex child processes together.
+        /// finish a large profile list sooner but start more provider requests and harness child processes together.
         /// </summary>
         /// <exception cref="ArgumentOutOfRangeException">The value is below 1 or above 64.</exception>
         public int MaxConcurrentReads
@@ -61,7 +61,7 @@ namespace Kameo.Core
             }
         }
 
-        /// <summary>Whether a profile can report plan usage: a native Claude Code or Codex login.</summary>
+        /// <summary>Whether a profile can report plan usage: a native Claude Code, Codex, or Antigravity login.</summary>
         public static bool Supports(Profile profile)
         {
             ArgumentNullException.ThrowIfNull(profile);
@@ -96,15 +96,18 @@ namespace Kameo.Core
             cancellationToken.ThrowIfCancellationRequested();
             Profile profile = _Store.Get(id);
             if (!HarnessCatalog.SupportsUsage(profile.Harness))
-                return UsageReport.For(profile, UsageStatus.NotApplicable, "Plan usage is available for Claude Code and Codex.");
+                return UsageReport.For(profile, UsageStatus.NotApplicable, "Plan usage is available for Claude Code, Codex, and Antigravity.");
             if (profile.Kind != CredentialKind.Native)
                 return UsageReport.For(profile, UsageStatus.NotApplicable, "API keys are billed per token and have no plan limits.");
             DateTimeOffset now = _Clock.GetUtcNow();
             try
             {
-                return profile.Harness == HarnessKind.Claude
-                    ? await ClaudeUsage.ReadAsync(_Store, profile, _Client, _ClaudeEndpoint, _TokenEndpoint, _Keychain, _Clock, offline, cancellationToken).ConfigureAwait(false)
-                    : await CodexUsage.ReadAsync(_Store, profile, now, offline, _CodexTimeout, cancellationToken).ConfigureAwait(false);
+                return profile.Harness switch
+                {
+                    HarnessKind.Claude => await ClaudeUsage.ReadAsync(_Store, profile, _Client, _ClaudeEndpoint, _TokenEndpoint, _Keychain, _Clock, offline, cancellationToken).ConfigureAwait(false),
+                    HarnessKind.Codex => await CodexUsage.ReadAsync(_Store, profile, now, offline, _ChildTimeout, cancellationToken).ConfigureAwait(false),
+                    _ => await AntigravityUsage.ReadAsync(_Store, profile, _Clock, offline, _ChildTimeout, cancellationToken).ConfigureAwait(false)
+                };
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
             catch (Exception error) when (error is IOException or InvalidDataException or InvalidOperationException or UnauthorizedAccessException
@@ -115,7 +118,7 @@ namespace Kameo.Core
             }
         }
 
-        /// <summary>Checks every Claude Code and Codex profile, optionally for one harness, in profile-list order.</summary>
+        /// <summary>Checks every Claude Code, Codex, and Antigravity profile, optionally for one harness, in profile-list order.</summary>
         /// <param name="harness">Limits the check to one harness, or null for all.</param>
         /// <param name="offline">True to use only local data.</param>
         /// <param name="cancellationToken">Cancels the checks.</param>

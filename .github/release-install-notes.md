@@ -6,7 +6,7 @@
 > check it against `SHA256SUMS`.
 
 Kameo is free, open-source software and is not code-signed (signing certificates are an ongoing cost we choose not to
-pass on). Kameo {version} is an **alpha** release.
+pass on).
 
 ### macOS: "Kameo" Not Opened
 

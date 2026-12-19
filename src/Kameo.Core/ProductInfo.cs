@@ -15,11 +15,8 @@ namespace Kameo.Core
         /// <summary>The product name, <c>Kameo</c>. Never null.</summary>
         public static string Name => "Kameo";
 
-        /// <summary>The release version as <c>MAJOR.MINOR.PATCH</c>, for example <c>0.2.1</c>. Never null.</summary>
+        /// <summary>The release version as <c>MAJOR.MINOR.PATCH</c>, for example <c>1.0.0</c>. Never null.</summary>
         public static string Version => _Version;
-
-        /// <summary>The release stage shown beside the version, <c>alpha</c> for every 0.x release. Never null.</summary>
-        public static string Stage => _Version.StartsWith("0.", StringComparison.Ordinal) ? "alpha" : "";
 
         /// <summary>The GitHub repository, opened from the About window and the Help menus.</summary>
         public const string RepositoryUrl = "https://github.com/jchristn/Kameo";

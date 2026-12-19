@@ -1,8 +1,8 @@
 # Installing Kameo
 
 Kameo ships installers for Windows, macOS, and Linux on x64 and ARM64. Download them from the
-[Releases page](https://github.com/jchristn/Kameo/releases/latest). Every 0.x release is an **alpha**. Each installer includes both the desktop and tray app and the `kameo` command-line tool. Neither
-needs a separate .NET runtime. To build from source instead, see
+[Releases page](https://github.com/jchristn/Kameo/releases/latest). Each installer
+includes both the desktop and tray app and the `kameo` command-line tool. Neither needs a separate .NET runtime. To build from source instead, see
 [Install from source](README.md#install-from-source).
 
 > [!IMPORTANT]
@@ -20,7 +20,7 @@ sets up even when it starts from Finder, the Dock, or at login.
 
 ## Which file to download
 
-Replace `<version>` with the release version, for example `0.2.7`.
+Replace `<version>` with the release version, for example `1.0.0`.
 
 | Platform | File | What it installs |
 | --- | --- | --- |

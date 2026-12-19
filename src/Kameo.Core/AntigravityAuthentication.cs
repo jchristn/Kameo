@@ -22,6 +22,7 @@ namespace Kameo.Core
             JsonObject settings = File.Exists(settingsPath)
                 ? JsonNode.Parse(PrivateFiles.Read(settingsPath)) as JsonObject ?? throw new InvalidDataException("Antigravity settings must be a JSON object.")
                 : new JsonObject();
+            JsonNode original = settings.DeepClone();
             JsonObject overrides = new JsonObject();
             if (profile.Kind == CredentialKind.ApiKey)
             {
@@ -41,7 +42,8 @@ namespace Kameo.Core
                 ProtectCredentialFile(directory);
             }
             start.ArgumentList.Add("--settings"); start.ArgumentList.Add(overrides.ToJsonString());
-            PrivateFiles.Write(settingsPath, settings.ToJsonString());
+            // Usage checks run beside open sessions, so leave an unchanged file alone.
+            if (!File.Exists(settingsPath) || !JsonNode.DeepEquals(original, settings)) PrivateFiles.Write(settingsPath, settings.ToJsonString());
         }
 
         /// <summary>Checks the token path and preserves owner-only permissions without rewriting refreshed tokens.</summary>

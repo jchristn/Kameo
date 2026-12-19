@@ -20,7 +20,7 @@ namespace Kameo.Publisher
         /// <summary>Enabled channels. See <see cref="ChannelCatalog"/> for the valid names.</summary>
         public List<string> Channels { get; set; } = new List<string>();
 
-        /// <summary>True marks every 0.x.y release as a GitHub pre-release, as alpha releases. Default true.</summary>
+        /// <summary>True marks every 0.x.y release as a GitHub pre-release. Default true.</summary>
         public bool PrereleaseBeforeOne { get; set; } = true;
 
         /// <summary>Login startup registration for the tray artifact.</summary>

@@ -20,6 +20,7 @@ namespace Test.Harness
                 Console.WriteLine(version);
                 return version == "fail" ? 1 : 0;
             }
+            if (Array.IndexOf(args, "usage") >= 0 && Array.IndexOf(args, "--json") >= 0) return await AntigravityUsageAsync(args, CancellationToken.None).ConfigureAwait(false);
             int capture = Array.IndexOf(args, "--capture");
             if (capture < 0 || capture + 1 == args.Length) return 2;
             JsonArray arguments = new JsonArray();
@@ -89,6 +90,25 @@ namespace Test.Harness
             else throw new InvalidOperationException("The fixture could not find a harness credential location.");
             await File.WriteAllTextAsync(path + ".tmp", document.ToJsonString(), cancellationToken).ConfigureAwait(false);
             File.Move(path + ".tmp", path, true);
+        }
+
+        // A synthetic "agy usage --json". <gemini_dir>/fixture-usage.txt holds the output, or "hang", "signin" or "fail".
+        private static async Task<int> AntigravityUsageAsync(string[] args, CancellationToken cancellationToken)
+        {
+            string directory = args[Array.IndexOf(args, "--gemini_dir") + 1];
+            JsonArray arguments = new JsonArray();
+            foreach (string argument in args) arguments.Add((JsonNode?)JsonValue.Create(argument));
+            JsonObject capture = new JsonObject { ["arguments"] = arguments, ["cwd"] = Environment.CurrentDirectory, ["ssh"] = Environment.GetEnvironmentVariable("SSH_CONNECTION"), ["geminiKey"] = Environment.GetEnvironmentVariable("GEMINI_API_KEY") };
+            await File.WriteAllTextAsync(Path.Combine(directory, "usage-capture.json"), capture.ToJsonString(), cancellationToken).ConfigureAwait(false);
+            string output = await File.ReadAllTextAsync(Path.Combine(directory, "fixture-usage.txt"), cancellationToken).ConfigureAwait(false);
+            if (output == "hang") await Task.Delay(30000, cancellationToken).ConfigureAwait(false);
+            if (output is "signin" or "fail")
+            {
+                await Console.Error.WriteLineAsync(output == "signin" ? "Error: Please sign in to view account usage. synthetic-secret" : "Error: synthetic-secret").ConfigureAwait(false);
+                return 1;
+            }
+            Console.WriteLine(output);
+            return 0;
         }
 
         // A synthetic Codex app-server. CODEX_HOME/fixture-mode.txt selects "ok", "error", "hang" or "exit";

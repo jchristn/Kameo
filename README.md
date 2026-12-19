@@ -1,6 +1,6 @@
 <p align="center"><img src="assets/logo-dark.png" width="240" alt="Kameo chameleon logo" /></p>
 
-<p align="center"><strong>v0.2.7 · Alpha</strong></p>
+<p align="center"><strong>v1.0.0</strong></p>
 
 # Kameo
 
@@ -15,9 +15,9 @@ Built with C#, .NET 10, and Avalonia for Windows, macOS, Linux, WSL, and WSL2. I
 - Import existing native credential files without modifying the originals.
 - Independent selections for Claude Code, Codex, Antigravity, and Mux.
 - Shared Mux endpoints files: choose one JSON file for multiple profiles and pick up source changes at the next launch.
-- Plan usage for Claude Code and Codex native logins: each login's 5-hour, weekly, and model limits with reset times, checked when you open the harness and refreshed automatically every 15 minutes. A **sort** dropdown orders each harness's cards by utilization or reset time and is remembered per harness. **Launch lowest usage** starts the login with the most headroom, and `kameo usage` prints the same in a terminal or as JSON.
+- Plan usage for Claude Code, Codex, and Antigravity native logins: each login's 5-hour, weekly, and model limits with reset times, checked when you open the harness. Claude Code and Codex also refresh automatically every 15 minutes. A **sort** dropdown orders each harness's cards by utilization or reset time and is remembered per harness. **Launch lowest usage** starts the login with the most headroom, and `kameo usage` prints the same in a terminal or as JSON.
 - A launch dialog for choosing the folder and permission level, including each harness's skip-permissions or YOLO mode.
-- A tray menu with a submenu per profile (**Launch...**, **Use as default**), **Lowest usage...** for Claude Code and Codex, **Add Profile...**, **Start at Login**, a **Help** submenu (GitHub, changelog, issue reporting, the [Discord server](https://discord.gg/tRAN8HgvK5), and the data folder), About, and the running version, plus search, launch-folder selection, and a compact desktop manager.
+- A tray menu with a submenu per profile (**Launch...**, **Use as default**), **Lowest usage...** for Claude Code, Codex, and Antigravity, **Add Profile...**, **Start at Login**, a **Help** submenu (GitHub, changelog, issue reporting, the [Discord server](https://discord.gg/tRAN8HgvK5), and the data folder), About, and the running version, plus search, launch-folder selection, and a compact desktop manager.
 - 16 palettes with coordinated light and dark backgrounds, panels, and accents: Fern, Ocean, Iris, Amber, Rose, Graphite, Seafoam, Lagoon, Cobalt, Lavender, Coral, Sand, Espresso, Midnight, Paper, and Nord.
 - Native macOS application menus, including About, Edit, Profiles, View, Window, and Quit. Profiles submenus launch the selected account in your saved folder or a folder chosen for that session.
 - Palette-aware About and two-second startup splash screens with the project logo and GitHub link. Background tray startup stays unobtrusive.
@@ -26,21 +26,21 @@ Built with C#, .NET 10, and Avalonia for Windows, macOS, Linux, WSL, and WSL2. I
 
 ## Screenshots
 
-Captured on macOS with sample profiles. Click an image to view it at full size.
+The app with sample profiles and figures. Click an image to view it at full size.
 
-| Profile manager · Ocean dark | Profile manager · Seafoam light |
+| Claude Code usage · Ocean dark | Antigravity usage · Seafoam light |
 | --- | --- |
-| [![Kameo in Ocean dark mode with Work and Personal profiles and launch controls](docs/screenshots/profiles-dark.jpg)](docs/screenshots/profiles-dark.jpg) | [![Kameo in Seafoam light mode with Work and Personal profiles and launch controls](docs/screenshots/profiles-light.jpg)](docs/screenshots/profiles-light.jpg) |
+| [![Kameo in Ocean dark mode with Claude Code plan usage for Work and Personal profiles](docs/screenshots/profiles-dark.jpg)](docs/screenshots/profiles-dark.jpg) | [![Kameo in Seafoam light mode with Antigravity plan usage for Work and Personal profiles](docs/screenshots/profiles-light.jpg)](docs/screenshots/profiles-light.jpg) |
 
 | Appearance · 16 palettes in light and dark | About · also used for the startup splash |
 | --- | --- |
-| [![Appearance picker showing all sixteen palettes and light and dark mode controls](docs/screenshots/appearance.jpg)](docs/screenshots/appearance.jpg) | [![About Kameo with the contrasting logo, alpha version, GitHub link, copyright, and MIT license](docs/screenshots/about.jpg)](docs/screenshots/about.jpg) |
+| [![Appearance picker showing all sixteen palettes and light and dark mode controls](docs/screenshots/appearance.jpg)](docs/screenshots/appearance.jpg) | [![About Kameo with the contrasting logo, version, GitHub link, copyright, and MIT license](docs/screenshots/about.jpg)](docs/screenshots/about.jpg) |
 
 ## Getting started
 
 ### Download an installer
 
-Get the latest build from the [Releases page](https://github.com/jchristn/Kameo/releases/latest). Kameo 0.x releases are alphas. Every installer includes the desktop and tray app and the `kameo` command, with no separate .NET runtime required.
+Get the latest build from the [Releases page](https://github.com/jchristn/Kameo/releases/latest). Every installer includes the desktop and tray app and the `kameo` command, with no separate .NET runtime required.
 
 | Platform | File |
 | --- | --- |
@@ -141,7 +141,7 @@ Remove any Kameo `PATH` entries, aliases, shortcuts, or symlinks you added manua
    Permission levels map to each harness's own flags. Every harness starts with **Ask (harness default)**, which adds nothing. Claude Code also offers accept edits, plan, auto, and **Skip all permission prompts** (`--dangerously-skip-permissions`). Codex offers read only, automatic review (`--approve-for-me`), and **Bypass approvals and sandbox** (`--dangerously-bypass-approvals-and-sandbox`). Antigravity offers accept edits, plan, auto, and `--dangerously-skip-permissions`. Mux offers deny and **YOLO** (`--yolo`). The bypass levels run commands without asking and show a warning. Kameo remembers the last level per harness and preselects it next time.
 5. Click **Use profile**, or **Use as default** in the tray, to make it the selected profile, which `kameo claude`, `kameo codex`, and the other terminal commands use. The first profile for a harness is selected automatically.
 
-   In the tray, each harness lists its profiles, with a tick on the selected one. Each profile opens a submenu with **Launch...** and **Use as default**. Claude Code and Codex with two or more native logins also have **Lowest usage...** at the top, which opens the launch dialog for the login with the most headroom. Tray launches show only the dialog, not the manager window. Canceling the dialog starts nothing and saves nothing.
+   In the tray, each harness lists its profiles, with a tick on the selected one. Each profile opens a submenu with **Launch...** and **Use as default**. Claude Code, Codex, and Antigravity with two or more native logins also have **Lowest usage...** at the top, which opens the launch dialog for the login with the most headroom. Tray launches show only the dialog, not the manager window. Canceling the dialog starts nothing and saves nothing.
 
    The tray also has **Manage Profiles...** and **Add Profile...**, which open the manager; **Start at Login**; and **Help**, with **Kameo on GitHub**, **Changelog**, **Report an Issue...**, **Join the Discord Server**, and **Open Data Folder**. The manager's **Help** menu has the same items.
 
@@ -163,11 +163,11 @@ With the .NET 10 SDK installed, run these commands from the clone's root. They w
 
 ```sh
 dotnet pack src/Kameo.Cli/Kameo.Cli.csproj -c Release -o artifacts/packages
-dotnet tool install --global Kameo.Cli --version 0.2.7 --source ./artifacts/packages
+dotnet tool install --global Kameo.Cli --version 1.0.0 --source ./artifacts/packages
 kameo --version
 ```
 
-`dotnet pack` builds the CLI and creates `artifacts/packages/Kameo.Cli.<version>.nupkg` (for example `Kameo.Cli.0.2.7.nupkg`). The install command uses that local package; no NuGet publication is needed. The package name is **Kameo.Cli**, and the installed command is **kameo**. Global means available to your current user from any directory. It installs the CLI only; build and start the desktop with the platform scripts above. Keep the .NET 10 runtime installed.
+`dotnet pack` builds the CLI and creates `artifacts/packages/Kameo.Cli.<version>.nupkg` (for example `Kameo.Cli.1.0.0.nupkg`). The install command uses that local package; no NuGet publication is needed. The package name is **Kameo.Cli**, and the installed command is **kameo**. Global means available to your current user from any directory. It installs the CLI only; build and start the desktop with the platform scripts above. Keep the .NET 10 runtime installed.
 
 The .NET SDK normally adds its global-tools directory to `PATH`. If `kameo` is not found, reopen your terminal or add it for the current session:
 
@@ -187,12 +187,12 @@ For future terminals, add `~/.dotnet/tools` to your shell's `PATH`, or `%USERPRO
 
 You can now change to any project directory and run `kameo list`, `kameo codex`, or another harness command. The global CLI uses the same `~/.kameo/` profiles as the desktop, or the directory selected by `KAMEO_HOME`. It runs independently of the clone after installation.
 
-To install a rebuilt copy, run the following from the clone's root. During the alpha, builds retain version `0.2.7`, so uninstall and reinstall to replace that version rather than relying on a version-based update:
+To install a rebuilt copy, run the following from the clone's root. Source builds between releases keep the same version number, so uninstall and reinstall to replace that version rather than relying on a version-based update:
 
 ```sh
 dotnet pack src/Kameo.Cli/Kameo.Cli.csproj -c Release -o artifacts/packages
 dotnet tool uninstall --global Kameo.Cli
-dotnet tool install --global Kameo.Cli --version 0.2.7 --source ./artifacts/packages --no-http-cache
+dotnet tool install --global Kameo.Cli --version 1.0.0 --source ./artifacts/packages --no-http-cache
 ```
 
 The platform `update` scripts rebuild the source outputs; they do not replace an installed global tool. To remove just the global command, run `dotnet tool uninstall --global Kameo.Cli`. Your profiles and credentials remain intact. See Microsoft's [.NET tools guide](https://learn.microsoft.com/en-us/dotnet/core/tools/global-tools) for global-tool installation details.
@@ -274,19 +274,19 @@ The desktop provides the same fields. Mux's current source has no separate subsc
 
 ### Check plan usage
 
-Each Claude Code or Codex native login has its own subscription limits. In the desktop, open Claude Code or Codex: Kameo checks each native login and shows its windows, such as 5-hour and weekly, with a bar, the percentage used, and when the window resets. Results are reused for 15 minutes, so switching between harnesses does not check again, and Kameo refreshes every native login in the background every 15 minutes, even while hidden in the tray, so usage is current when you return and an expired sign-in shows up without a manual refresh. The status line shows when usage was last checked; **Refresh usage** (or **View > Refresh Usage**, ⌘U on macOS) checks now. **Launch lowest usage** opens the login whose tightest limit has the lowest percentage used, refreshing stale results first, in your launch folder.
+Each Claude Code, Codex, or Antigravity native login has its own subscription limits. In the desktop, open one of those harnesses: Kameo checks each native login and shows its windows, such as 5-hour and weekly, with a bar, the percentage used, and when the window resets. Results are reused for 15 minutes, so switching between harnesses does not check again, and Kameo refreshes every Claude Code and Codex native login in the background every 15 minutes, even while hidden in the tray, so usage is current when you return and an expired sign-in shows up without a manual refresh. The status line shows when usage was last checked; **Refresh usage** (or **View > Refresh Usage**, ⌘U on macOS) checks now. **Launch lowest usage** opens the login whose tightest limit has the lowest percentage used, refreshing stale results first, in your launch folder.
 
-The dropdown beside the search box orders the cards: **Utilization Ascending** (the default) or **Utilization Descending** sort by the percentage used at each login's tightest limit, and **Reset Ascending** or **Reset Descending** sort by when that limit resets. Profiles without usage, such as API keys or signed-out logins, are listed last in name order. Claude Code and Codex each remember their own choice, so returning to that harness, or reopening Kameo, shows the same order. Harnesses without plan usage (Antigravity and Mux) list profiles by name. In a terminal:
+The dropdown beside the search box orders the cards: **Utilization Ascending** (the default) or **Utilization Descending** sort by the percentage used at each login's tightest limit, and **Reset Ascending** or **Reset Descending** sort by when that limit resets. Profiles without usage, such as API keys or signed-out logins, are listed last in name order. Each harness remembers its own choice, so returning to it, or reopening Kameo, shows the same order. Mux has no plan usage, so it lists profiles by name. In a terminal:
 
 ```sh
-kameo usage                 # every Claude Code and Codex login
+kameo usage                 # every Claude Code, Codex, and Antigravity login
 kameo usage codex           # one harness
 kameo usage prf_REPLACE_WITH_ID
 kameo usage --offline       # no network: Codex limits recorded during each login's last session
 kameo usage --json          # machine-readable
 ```
 
-Claude Code usage is read from Anthropic with the profile's saved sign-in. Claude Code access tokens last about eight hours, so when a sign-in is within 30 minutes of expiring (or Anthropic rejects it), Kameo renews it the way Claude Code does and saves the new tokens to the profile, including its macOS Keychain entry. Kameo renews only idle profiles: while any session for that profile is open, Claude Code owns its tokens and Kameo leaves them alone, because refresh tokens rotate and renewing underneath a running session could sign it out. Sessions you start outside Kameo with the profile's directory are not detected, so launch profiles through Kameo. If the sign-in has been revoked, usage asks you to sign in again. Codex usage comes from the profile's own `codex app-server` (Codex manages its tokens), and falls back to the limits Codex recorded during the profile's last session. API keys are billed per token and have no plan limits. Claude's usage endpoint is not a documented public API and may change.
+Claude Code usage is read from Anthropic with the profile's saved sign-in. Claude Code access tokens last about eight hours, so when a sign-in is within 30 minutes of expiring (or Anthropic rejects it), Kameo renews it the way Claude Code does and saves the new tokens to the profile, including its macOS Keychain entry. Kameo renews only idle profiles: while any session for that profile is open, Claude Code owns its tokens and Kameo leaves them alone, because refresh tokens rotate and renewing underneath a running session could sign it out. Sessions you start outside Kameo with the profile's directory are not detected, so launch profiles through Kameo. If the sign-in has been revoked, usage asks you to sign in again. Codex usage comes from the profile's own `codex app-server` (Codex manages its tokens), and falls back to the limits Codex recorded during the profile's last session. Antigravity usage comes from the profile's own `agy usage --json`, which requires **Antigravity CLI 1.5.22 or later**; Antigravity manages its tokens and Kameo never reads them for this. It shows the 5-hour and weekly limits of each model group, such as Gemini and Claude and GPT, so a login's tightest limit can belong to a group you are not using. Limits reported as a remaining count appear as text, and Workspace plans may report no metered limits. Antigravity is checked only when you open its tab, refresh, use lowest usage, or run `kameo usage`, not on the 15-minute timer, and has no offline figures. API keys are billed per token and have no plan limits. Claude's usage endpoint is not a documented public API and may change.
 
 Run `kameo --help` for the full command list. `KAMEO_HOME` or `kameo --home /absolute/path ...` selects an alternate data directory.
 
@@ -391,7 +391,7 @@ To report a bug or request a feature, [search existing issues](https://github.co
 3. Harness name and version, reproduction steps, expected behavior, and actual behavior.
 4. Relevant error messages or screenshots with credentials and personal information removed.
 
-Do not attach `~/.kameo/`, its database, native credential files, API keys, or OAuth tokens. For a feature request, describe the workflow you want to support. This alpha may have rough edges; report reproducible problems so they can be investigated.
+Do not attach `~/.kameo/`, its database, native credential files, API keys, or OAuth tokens. For a feature request, describe the workflow you want to support. Report reproducible problems so they can be investigated.
 
 ## Tests
 
@@ -421,7 +421,7 @@ Use `linux-x64`, `linux-arm64`, `win-x64`, `win-arm64`, or `osx-x64` as appropri
 
 ## Development
 
-All code and tests live under `src/`. `Kameo.Publisher` builds the installers from [`publisher.json`](publisher.json); run `./build-installers.sh` or `build-installers.bat` to build the formats your OS supports, and see [RELEASING.md](RELEASING.md) for publishing a release. See [architecture and integration notes](docs/ARCHITECTURE.md), [test coverage](TESTING.md), [contributor conventions](AGENTS.md), and the [changelog](CHANGELOG.md). The UI currently ships in English. This is an alpha release; real browser login still requires the user's provider account and consent.
+All code and tests live under `src/`. `Kameo.Publisher` builds the installers from [`publisher.json`](publisher.json); run `./build-installers.sh` or `build-installers.bat` to build the formats your OS supports, and see [RELEASING.md](RELEASING.md) for publishing a release. See [architecture and integration notes](docs/ARCHITECTURE.md), [test coverage](TESTING.md), [contributor conventions](AGENTS.md), and the [changelog](CHANGELOG.md). The UI currently ships in English. Real browser login requires the user's provider account and consent.
 
 ## License
 

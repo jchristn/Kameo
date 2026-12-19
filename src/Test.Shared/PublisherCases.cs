@@ -154,10 +154,10 @@ namespace Test.Shared
 
         private static void Versions()
         {
-            foreach (string valid in new[] { "0.1.0", "1.4.0", "0.6.0-alpha", "2.0.0-rc.1" }) VersionReader.Validate(valid);
+            foreach (string valid in new[] { "0.1.0", "1.4.0", "0.6.0-beta", "2.0.0-rc.1" }) VersionReader.Validate(valid);
             foreach (string invalid in new[] { "1.4", "v1.4.0", "1.4.0.0", "", "1.4.0-" })
                 Fixture.Throws<PublisherException>(() => VersionReader.Validate(invalid));
-            Fixture.Check(VersionReader.IsPrerelease("0.1.0", true), "0.x releases are alpha pre-releases.");
+            Fixture.Check(VersionReader.IsPrerelease("0.1.0", true), "0.x releases can be pre-releases.");
             Fixture.Check(!VersionReader.IsPrerelease("0.1.0", false), "0.x can be marked stable when configured.");
             Fixture.Check(VersionReader.IsPrerelease("1.0.0-rc.1", false), "Suffixed versions are pre-releases.");
             Fixture.Check(!VersionReader.IsPrerelease("1.4.0", true), "1.4.0 is a stable release.");
