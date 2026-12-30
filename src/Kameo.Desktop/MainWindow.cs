@@ -32,6 +32,8 @@ namespace Kameo.Desktop
         private readonly TimeProvider _Clock;
         private readonly Dictionary<string, UsageReport> _Usage = new Dictionary<string, UsageReport>();
         private readonly Dictionary<string, DateTimeOffset> _UsageCheckedAt = new Dictionary<string, DateTimeOffset>();
+        // When each profile's login file was last written, as of its latest usage check.
+        private readonly Dictionary<string, DateTime> _UsageLoginWritten = new Dictionary<string, DateTime>();
         private readonly Dictionary<string, Task> _PendingUsage = new Dictionary<string, Task>();
 
         /// <summary>How long a usage result is reused before navigation checks that login again.</summary>
@@ -239,17 +241,22 @@ namespace Kameo.Desktop
 
         private void ShowAppearance() => _ = new AppearanceWindow(_Store, Refresh).ShowDialog(this);
 
-        /// <summary>Refreshes the view when another process changes profile state.</summary>
+        /// <summary>
+        /// Refreshes the view when another process changes profile state, and checks usage again for a login that was
+        /// replaced since its last check, such as by a sign-in that finished in a terminal.
+        /// </summary>
         public void RefreshIfChanged()
         {
             IReadOnlyList<Profile> profiles = _Store.List();
-            string fingerprint = Fingerprint(profiles);
-            if (fingerprint == _Fingerprint) return;
-            // A sign-in finished elsewhere: forget cached "signed out" results so the new login is checked.
-            foreach (Profile profile in profiles)
-                if (profile.HasNativeCredential && _Usage.TryGetValue(profile.Id, out UsageReport? cached) && cached.Status == UsageStatus.SignedOut) ForgetUsage(profile.Id);
-            Refresh();
-            _ = CheckUsageAsync(false, CancellationToken.None);
+            List<Profile> replaced = profiles.Where(LoginReplaced).ToList();
+            foreach (Profile profile in replaced) ForgetUsage(profile.Id);
+            if (Fingerprint(profiles) != _Fingerprint)
+            {
+                Refresh();
+                _ = CheckUsageAsync(false, CancellationToken.None);
+            }
+            foreach (HarnessKind harness in replaced.Select(profile => profile.Harness).Distinct())
+                _ = CheckUsageAsync(harness, false, CancellationToken.None);
         }
 
         private void ShowHarness(HarnessKind harness)
@@ -260,10 +267,24 @@ namespace Kameo.Desktop
             _ = CheckUsageAsync(false, CancellationToken.None);
         }
 
+        // Harnesses without timed checks only replace a failed result, so their own token refreshes do not start checks.
+        private bool LoginReplaced(Profile profile) =>
+            profile.HasNativeCredential && !_PendingUsage.ContainsKey(profile.Id)
+            && _Usage.TryGetValue(profile.Id, out UsageReport? cached) && _UsageLoginWritten.TryGetValue(profile.Id, out DateTime written)
+            && (cached.Status != UsageStatus.Available || HarnessCatalog.RefreshesUsageInBackground(profile.Harness))
+            && LoginWritten(profile) != written;
+
+        private DateTime LoginWritten(Profile profile)
+        {
+            try { return File.GetLastWriteTimeUtc(Path.Combine(_Store.ProfileDirectory(profile.Id), HarnessCatalog.CredentialFile(profile.Harness))); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return default; }
+        }
+
         private void ForgetUsage(string id)
         {
             _Usage.Remove(id);
             _UsageCheckedAt.Remove(id);
+            _UsageLoginWritten.Remove(id);
         }
 
         /// <summary>Rebuilds the current view while preserving its search filter.</summary>
@@ -633,6 +654,8 @@ namespace Kameo.Desktop
                 finally { gate.Release(); }
                 _Usage[profile.Id] = report;
                 _UsageCheckedAt[profile.Id] = _Clock.GetUtcNow();
+                // Read after the check, because renewing the login during it also writes the file.
+                _UsageLoginWritten[profile.Id] = LoginWritten(profile);
             }
             catch (OperationCanceledException) { }
             finally

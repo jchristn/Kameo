@@ -657,6 +657,47 @@ namespace Test.Desktop
                     finally { window.Close(); }
                     Check(!window.RefreshesUsageInBackground, "Closing the window should stop the background usage refresh.");
                 });
+                AddAsync("UsageIsCheckedAgainAfterSignIn", async (_, store, cancellationToken) =>
+                {
+                    Dictionary<string, string> logins = new Dictionary<string, string>();
+                    foreach (HarnessKind harness in new[] { HarnessKind.Claude, HarnessKind.Codex, HarnessKind.Antigravity })
+                    {
+                        Profile profile = store.Create(new Profile { Harness = harness, Kind = CredentialKind.Native, Name = harness + " Work" });
+                        string path = Path.Combine(store.ProfileDirectory(profile.Id), HarnessCatalog.CredentialFile(harness));
+                        PrivateFiles.Write(path, "synthetic-expired");
+                        File.SetLastWriteTimeUtc(path, new DateTime(2029, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+                        logins[profile.Id] = path;
+                    }
+                    List<string> checkedIds = new List<string>();
+                    UsageStatus status = UsageStatus.Expired;
+                    MainWindow window = new MainWindow(store, () => { }, () => { }, _ => Task.FromResult<string?>(store.Root), _ => { }, (id, token) =>
+                    {
+                        checkedIds.Add(id);
+                        return Task.FromResult(new UsageReport { ProfileId = id, Harness = store.Get(id).Harness, Status = status, Message = status == UsageStatus.Expired ? "Claude no longer accepts this sign-in." : "" });
+                    }, new TestClock());
+                    try
+                    {
+                        window.Show(); Sync(window);
+                        foreach (string name in new[] { "Codex", "Antigravity", "Claude Code" }) Navigate(window, name);
+                        await Task.Delay(20, cancellationToken);
+                        window.RefreshIfChanged(); window.RefreshIfChanged();
+                        Check(checkedIds.Count == 3 && Text(window).Contains("Claude no longer accepts this sign-in.", StringComparison.Ordinal), "An unchanged login should not be checked again.");
+                        // Signing in over an expired login replaces the file; the profile itself looks unchanged.
+                        status = UsageStatus.Available;
+                        foreach (string path in logins.Values) File.SetLastWriteTimeUtc(path, new DateTime(2029, 1, 2, 0, 0, 0, DateTimeKind.Utc));
+                        window.RefreshIfChanged(); Sync(window);
+                        await Task.Delay(20, cancellationToken);
+                        window.RefreshIfChanged(); Sync(window);
+                        Check(checkedIds.Count == 6 && checkedIds.Distinct().Count() == 3, "Each replaced login should be checked again once, on screen or not.");
+                        Check(!Text(window).Contains("no longer accepts", StringComparison.Ordinal), "The expired warning stayed after a sign-in.");
+                        // A second sign-in, such as to another account, replaces a working result where timed checks are allowed.
+                        foreach (string path in logins.Values) File.SetLastWriteTimeUtc(path, new DateTime(2029, 1, 3, 0, 0, 0, DateTimeKind.Utc));
+                        window.RefreshIfChanged();
+                        await Task.Delay(20, cancellationToken);
+                        Check(checkedIds.Count == 8 && checkedIds.Skip(6).All(id => store.Get(id).Harness != HarnessKind.Antigravity), "A replaced working login should be checked again except for Antigravity.");
+                    }
+                    finally { window.Close(); }
+                });
                 AddAsync("LaunchLowestUsageChoosesMostHeadroom", async (_, store, cancellationToken) =>
                 {
                     Profile busy = store.Create(new Profile { Harness = HarnessKind.Claude, Kind = CredentialKind.Native, Name = "Busy" });
