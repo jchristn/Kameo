@@ -4,6 +4,14 @@ All notable changes to Kameo are recorded here. Versions follow [Semantic Versio
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-30
+
+Claude Code sign-in works again when the saved login has expired.
+
+- macOS: **Sign in** and `kameo login` no longer fail with "Unable to synchronize this profile with macOS Keychain" before Claude's sign-in opens. Kameo tried to restore the expired login first; a sign-in now skips that step, so there is no need to delete the profile.
+- macOS: Claude logins larger than about 1,950 bytes, typical with several MCP servers signed in, are saved to the Keychain whole. macOS's `security -i` splits long lines, which failed the write and left a truncated Keychain entry at launch, during usage checks, and when renewing a login. Logins that fit still go through standard input; larger ones are passed to `/usr/bin/security` as an argument, as Claude Code does.
+- Keychain write errors include the exit code and no longer assume that the Keychain is locked.
+
 ## [1.0.0] - 2026-12-19
 
 Antigravity plan usage, and the first stable release.

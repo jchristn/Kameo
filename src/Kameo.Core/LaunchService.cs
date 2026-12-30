@@ -14,6 +14,7 @@ namespace Kameo.Core
     public sealed class LaunchService
     {
         private readonly ProfileStore _Store;
+        private readonly IClaudeKeychain? _Keychain;
         private static readonly string[] _CredentialVariables =
         {
             "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "ANTHROPIC_CUSTOM_HEADERS",
@@ -32,7 +33,14 @@ namespace Kameo.Core
         };
 
         /// <summary>Creates a launcher.</summary>
-        public LaunchService(ProfileStore store) => _Store = store ?? throw new ArgumentNullException(nameof(store));
+        public LaunchService(ProfileStore store) : this(store, OperatingSystem.IsMacOS() ? new SecurityKeychain() : null) { }
+
+        /// <summary>Creates a launcher with an explicit Claude Keychain, or null where Claude keeps its login in a file.</summary>
+        internal LaunchService(ProfileStore store, IClaudeKeychain? keychain)
+        {
+            _Store = store ?? throw new ArgumentNullException(nameof(store));
+            _Keychain = keychain;
+        }
 
         /// <summary>Prepares a child environment. Call under the profile lease before starting the process.</summary>
         /// <exception cref="ArgumentException">Arguments attempt to override profile isolation.</exception>
@@ -119,10 +127,11 @@ namespace Kameo.Core
             ProcessStartInfo resolved = await ExecutableResolver.ResolveAsync(plan.StartInfo, cancellationToken).ConfigureAwait(false);
             if (profile.Harness == HarnessKind.Antigravity && profile.Kind == CredentialKind.Native)
                 await AntigravityCompatibility.VerifyAsync(resolved, _Store.ProfileDirectory(id), cancellationToken).ConfigureAwait(false);
-            bool bridge = claudeNative && OperatingSystem.IsMacOS();
+            IClaudeKeychain? bridge = claudeNative ? _Keychain : null;
             // The preparation lease serializes this with other sessions. The Keychain login wins unless it is missing,
-            // cleared or older, so a refreshed login survives a session that ended without saving it.
-            if (bridge) await MacCredentialBridge.SynchronizeAsync(_Store.ProfileDirectory(id), true, cancellationToken).ConfigureAwait(false);
+            // cleared or older, so a refreshed login survives a session that ended without saving it. A sign-in never
+            // restores the saved login: it is about to be replaced, and a failed restore must not block signing in.
+            if (bridge != null) await MacCredentialBridge.SynchronizeAsync(_Store.ProfileDirectory(id), !login, bridge, cancellationToken).ConfigureAwait(false);
             using Process process = new Process { StartInfo = resolved };
             cancellationToken.ThrowIfCancellationRequested();
             process.Start();
@@ -139,11 +148,11 @@ namespace Kameo.Core
                     process.Kill(true);
                     await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
                 }
-                if (bridge)
+                if (bridge != null)
                 {
                     using FileStream snapshot = await _Store.AcquirePreparationLeaseAsync(id, CancellationToken.None).ConfigureAwait(false);
                     // Best effort: the next launch saves the Keychain login if this cannot.
-                    try { await MacCredentialBridge.SynchronizeAsync(_Store.ProfileDirectory(id), false, CancellationToken.None).ConfigureAwait(false); }
+                    try { await MacCredentialBridge.SynchronizeAsync(_Store.ProfileDirectory(id), false, bridge, CancellationToken.None).ConfigureAwait(false); }
                     catch (Exception error) when (error is InvalidOperationException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception) { }
                 }
                 if (profile.Harness == HarnessKind.Antigravity && profile.Kind == CredentialKind.Native)

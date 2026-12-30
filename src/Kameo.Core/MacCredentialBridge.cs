@@ -19,6 +19,9 @@ namespace Kameo.Core
     public static class MacCredentialBridge
     {
         private const int _ItemNotFound = 44;
+        // "security -i" reads 4,096-byte lines and runs a longer one in pieces, which stores a truncated item.
+        // Claude Code keeps the same margin below that buffer.
+        private const int _MaxInteractiveLine = 4096 - 64;
         // Saved login versions this process has already written back to the Keychain, as "service:expiresAt".
         private static readonly HashSet<string> _Restored = new HashSet<string>(StringComparer.Ordinal);
 
@@ -180,7 +183,22 @@ namespace Kameo.Core
             finally { if (!process.HasExited) process.Kill(true); }
         }
 
-        /// <summary>Writes a keychain service through <c>security</c>'s standard input so the value never appears in argv.</summary>
+        /// <summary>
+        /// Builds the command that stores a credential. The value goes through standard input unless the line would exceed
+        /// what <c>security -i</c> can read; only then is it an argument, as in Claude Code, because a longer line is
+        /// silently split and corrupts the item. Arguments are visible only to this user and root while the command runs.
+        /// </summary>
+        internal static KeychainWriteCommand WriteCommand(string account, string service, string credential)
+        {
+            string value = Convert.ToHexString(Encoding.UTF8.GetBytes(credential));
+            string line = "add-generic-password -U -a \"" + account + "\" -s \"" + service + "\" -X \"" + value + "\"";
+            return Encoding.UTF8.GetByteCount(line) <= _MaxInteractiveLine
+                ? new KeychainWriteCommand(new[] { "-i" }, line)
+                : new KeychainWriteCommand(new[] { "add-generic-password", "-U", "-a", account, "-s", service, "-X", value }, null);
+        }
+
+        /// <summary>Creates or replaces a keychain service's password and confirms that it was stored intact.</summary>
+        /// <exception cref="InvalidOperationException">The Keychain rejected or did not retain the value.</exception>
         internal static async Task WriteAsync(string service, string credential, CancellationToken cancellationToken)
         {
             if (!OperatingSystem.IsMacOS()) throw new PlatformNotSupportedException("Keychain access is available on macOS only.");
@@ -190,23 +208,24 @@ namespace Kameo.Core
             string account = Account();
             if (account.IndexOfAny(new[] { '"', '\\', '\n', '\r' }) >= 0) throw new InvalidOperationException("The system account name cannot be used for Keychain synchronization.");
             using Process process = new Process { StartInfo = new ProcessStartInfo("/usr/bin/security") { UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true } };
-            process.StartInfo.ArgumentList.Add("-i");
+            KeychainWriteCommand command = WriteCommand(account, service, credential);
+            foreach (string argument in command.Arguments) process.StartInfo.ArgumentList.Add(argument);
             process.Start();
             try
             {
                 Task<string> output = process.StandardOutput.ReadToEndAsync(cancellationToken);
                 Task<string> error = process.StandardError.ReadToEndAsync(cancellationToken);
-                await process.StandardInput.WriteLineAsync(("add-generic-password -U -a \"" + account + "\" -s \"" + service + "\" -X \"" + Convert.ToHexString(Encoding.UTF8.GetBytes(credential)) + "\"").AsMemory(), cancellationToken).ConfigureAwait(false);
+                if (command.InputLine != null) await process.StandardInput.WriteLineAsync(command.InputLine.AsMemory(), cancellationToken).ConfigureAwait(false);
                 process.StandardInput.Close();
                 await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
                 await output.ConfigureAwait(false);
                 await error.ConfigureAwait(false);
-                if (process.ExitCode != 0) throw new InvalidOperationException("Unable to synchronize this profile with macOS Keychain. Unlock your login keychain and try again.");
+                if (process.ExitCode != 0) throw new InvalidOperationException("Unable to save this profile's login to macOS Keychain (security exit " + process.ExitCode.ToString(CultureInfo.InvariantCulture) + "). If your login keychain is locked, unlock it and try again.");
             }
             finally { if (!process.HasExited) process.Kill(true); }
             string? restored = await ReadAsync(service, cancellationToken).ConfigureAwait(false);
             if (!string.Equals(restored, credential.Trim(), StringComparison.Ordinal))
-                throw new InvalidOperationException("macOS Keychain did not retain this profile's credentials. Unlock your login keychain and try again.");
+                throw new InvalidOperationException("macOS Keychain did not retain this profile's login. Use Sign in to replace it.");
         }
 
         private static string Account() => Environment.GetEnvironmentVariable("USER") ?? Environment.UserName;

@@ -12,6 +12,7 @@ namespace Test.Shared
         internal Dictionary<string, string> Items { get; } = new Dictionary<string, string>();
         internal int Writes { get; private set; }
         internal bool Locked { get; set; }
+        internal bool RejectsWrites { get; set; }
 
         /// <inheritdoc />
         public Task<string?> ReadAsync(string service, CancellationToken cancellationToken)
@@ -25,6 +26,7 @@ namespace Test.Shared
         public Task WriteAsync(string service, string credential, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (RejectsWrites) throw new System.InvalidOperationException("Synthetic rejected write.");
             Items[service] = credential;
             Writes++;
             return Task.CompletedTask;

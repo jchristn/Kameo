@@ -97,6 +97,72 @@ namespace Test.Shared
                 Fixture.Check(ReadFile(firstDirectory) == Claude("first-refreshed", 2000) && ReadFile(secondDirectory) == Claude("second-saved", 1000)
                     && keychain.Items[MacCredentialBridge.ServiceName(secondDirectory)] == Claude("second-saved", 1000), "Claude accounts crossed during synchronization.");
             });
+            Add("ClaudeSignInSkipsSavedLoginRestore", async (fixture, cancellationToken) =>
+            {
+                // An expired saved login that the Keychain refuses must not stop the sign-in that replaces it.
+                Profile profile = fixture.Add(HarnessKind.Claude, "expired@example.test", CredentialKind.Native);
+                profile.Executable = Fixture.Probe();
+                fixture.Store.Update(profile);
+                string directory = fixture.Store.ProfileDirectory(profile.Id);
+                string service = MacCredentialBridge.ServiceName(directory);
+                FakeKeychain keychain = new FakeKeychain { RejectsWrites = true };
+                keychain.Items[service] = "{\"claudeAiOauth\":{\"accessToken\":\"synthetic-trunc";
+                WriteFile(directory, Claude("expired", 1000));
+                LaunchService launcher = new LaunchService(fixture.Store, keychain);
+                string capture = Path.Combine(fixture.Root, "sign-in.json");
+                int exit = await launcher.RunAsync(profile.Id, new[] { "--capture", capture }, true, cancellationToken).ConfigureAwait(false);
+                Fixture.Check(exit == 0 && File.Exists(capture), "The sign-in did not start.");
+                Fixture.Check(keychain.Writes == 0 && ReadFile(directory) == Claude("expired", 1000), "A sign-in restored or changed the saved login.");
+                string launch = Path.Combine(fixture.Root, "launch.json");
+                await Fixture.ThrowsAsync<InvalidOperationException>(() => launcher.RunAsync(profile.Id, new[] { "--capture", launch }, false, cancellationToken)).ConfigureAwait(false);
+                keychain.RejectsWrites = false;
+                exit = await launcher.RunAsync(profile.Id, new[] { "--capture", launch }, false, cancellationToken).ConfigureAwait(false);
+                Fixture.Check(exit == 0 && keychain.Items[service] == Claude("expired", 1000), "An ordinary launch no longer restores the saved login.");
+            });
+            Add("ClaudeSignInSavesNewLogin", async (fixture, cancellationToken) =>
+            {
+                Profile profile = fixture.Add(HarnessKind.Claude, "renewed@example.test", CredentialKind.Native);
+                profile.Executable = Fixture.Probe();
+                fixture.Store.Update(profile);
+                string directory = fixture.Store.ProfileDirectory(profile.Id);
+                FakeKeychain keychain = new FakeKeychain { RejectsWrites = true };
+                WriteFile(directory, Claude("expired", 1000));
+                string capture = Path.Combine(fixture.Root, "sign-in.json");
+                string stop = Path.Combine(fixture.Root, "sign-in.stop");
+                Task<int> login = new LaunchService(fixture.Store, keychain).RunAsync(profile.Id, new[] { "--capture", capture, "--wait-for-file", stop }, true, cancellationToken);
+                try
+                {
+                    while (!File.Exists(capture) && !login.IsCompleted) await Task.Delay(25, cancellationToken).ConfigureAwait(false);
+                    keychain.Items[MacCredentialBridge.ServiceName(directory)] = Claude("new", 2000);
+                }
+                finally { File.WriteAllText(stop, "stop"); }
+                Fixture.Check(await login.ConfigureAwait(false) == 0 && ReadFile(directory) == Claude("new", 2000), "The new login was not saved to the profile.");
+            });
+            Add("ClaudeKeychainWriteAvoidsTruncation", (fixture, cancellationToken) =>
+            {
+                // "security -i" splits lines at 4,096 bytes. MCP sign-ins stored beside the login easily exceed that in hexadecimal.
+                bool usedInput = false;
+                bool usedArguments = false;
+                foreach (int length in new[] { 1, 700, 1900, 1950, 1980, 2000, 2020, 2048, 2100, 3123, 20000 })
+                {
+                    string credential = new string('x', length);
+                    KeychainWriteCommand command = MacCredentialBridge.WriteCommand("synthetic", "Claude Code-credentials-00000000", credential);
+                    string hexadecimal = Convert.ToHexString(System.Text.Encoding.UTF8.GetBytes(credential));
+                    if (command.InputLine != null)
+                    {
+                        usedInput = true;
+                        Fixture.Check(command.InputLine.Length < 4095 && command.InputLine.EndsWith("-X \"" + hexadecimal + "\"", StringComparison.Ordinal), "A Keychain line was too long or incomplete.");
+                        Fixture.Check(command.Arguments.Count == 1 && command.Arguments[0] == "-i", "A short login appeared in the arguments.");
+                    }
+                    else
+                    {
+                        usedArguments = true;
+                        Fixture.Check(length > 1900 && command.Arguments[0] == "add-generic-password" && command.Arguments[command.Arguments.Count - 1] == hexadecimal, "A long login was not passed whole, or a short one was passed as an argument.");
+                    }
+                }
+                Fixture.Check(usedInput && usedArguments, "Both write paths were not covered.");
+                return Task.CompletedTask;
+            });
             Add("ClaudeUsagePrefersUsableLogin", async (fixture, cancellationToken) =>
             {
                 string directory = ClaudeDirectory(fixture);

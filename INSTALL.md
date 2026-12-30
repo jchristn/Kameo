@@ -20,7 +20,7 @@ sets up even when it starts from Finder, the Dock, or at login.
 
 ## Which file to download
 
-Replace `<version>` with the release version, for example `1.0.0`.
+Replace `<version>` with the release version, for example `1.0.1`.
 
 | Platform | File | What it installs |
 | --- | --- | --- |

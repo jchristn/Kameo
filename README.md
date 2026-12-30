@@ -1,6 +1,6 @@
 <p align="center"><img src="assets/logo-dark.png" width="240" alt="Kameo chameleon logo" /></p>
 
-<p align="center"><strong>v1.0.0</strong></p>
+<p align="center"><strong>v1.0.1</strong></p>
 
 # Kameo
 
@@ -163,11 +163,11 @@ With the .NET 10 SDK installed, run these commands from the clone's root. They w
 
 ```sh
 dotnet pack src/Kameo.Cli/Kameo.Cli.csproj -c Release -o artifacts/packages
-dotnet tool install --global Kameo.Cli --version 1.0.0 --source ./artifacts/packages
+dotnet tool install --global Kameo.Cli --version 1.0.1 --source ./artifacts/packages
 kameo --version
 ```
 
-`dotnet pack` builds the CLI and creates `artifacts/packages/Kameo.Cli.<version>.nupkg` (for example `Kameo.Cli.1.0.0.nupkg`). The install command uses that local package; no NuGet publication is needed. The package name is **Kameo.Cli**, and the installed command is **kameo**. Global means available to your current user from any directory. It installs the CLI only; build and start the desktop with the platform scripts above. Keep the .NET 10 runtime installed.
+`dotnet pack` builds the CLI and creates `artifacts/packages/Kameo.Cli.<version>.nupkg` (for example `Kameo.Cli.1.0.1.nupkg`). The install command uses that local package; no NuGet publication is needed. The package name is **Kameo.Cli**, and the installed command is **kameo**. Global means available to your current user from any directory. It installs the CLI only; build and start the desktop with the platform scripts above. Keep the .NET 10 runtime installed.
 
 The .NET SDK normally adds its global-tools directory to `PATH`. If `kameo` is not found, reopen your terminal or add it for the current session:
 
@@ -192,7 +192,7 @@ To install a rebuilt copy, run the following from the clone's root. Source build
 ```sh
 dotnet pack src/Kameo.Cli/Kameo.Cli.csproj -c Release -o artifacts/packages
 dotnet tool uninstall --global Kameo.Cli
-dotnet tool install --global Kameo.Cli --version 1.0.0 --source ./artifacts/packages --no-http-cache
+dotnet tool install --global Kameo.Cli --version 1.0.1 --source ./artifacts/packages --no-http-cache
 ```
 
 The platform `update` scripts rebuild the source outputs; they do not replace an installed global tool. To remove just the global command, run `dotnet tool uninstall --global Kameo.Cli`. Your profiles and credentials remain intact. See Microsoft's [.NET tools guide](https://learn.microsoft.com/en-us/dotnet/core/tools/global-tools) for global-tool installation details.
@@ -341,7 +341,7 @@ kameo edit prf_REPLACE_WITH_ID --endpoints-file /absolute/path/to/endpoints.json
 | Antigravity | Isolated account token file and settings, or selected API key supplied to `agy` | Google accounts require CLI 1.5.7 or later; legacy login files are preserved |
 | Mux | `MUX_CONFIG_DIR` | `endpoints.json`, imported or refreshed from a shared source |
 
-Kameo keeps a stable native directory for each profile, allowing the harness to refresh its own tokens and retain its profile-specific state. It does not copy refreshed tokens back into the original imported login. On macOS, Claude keeps each profile's login in a directory-scoped Keychain entry. Kameo copies it to the profile's file at every launch and exit, and restores the file only when the entry is missing, cleared, or older, so a login refreshed in one window is never replaced by an older copy. Closing a terminal window stops the session cleanly. Other harnesses keep their logins in the profile directory itself. Deleting that profile also removes its scoped Keychain entry, leaving the default login alone.
+Kameo keeps a stable native directory for each profile, allowing the harness to refresh its own tokens and retain its profile-specific state. It does not copy refreshed tokens back into the original imported login. On macOS, Claude keeps each profile's login in a directory-scoped Keychain entry. Kameo copies it to the profile's file at every launch and exit, and restores the file only when the entry is missing, cleared, or older, so a login refreshed in one window is never replaced by an older copy. **Sign in** never restores the file, so an expired login cannot block signing in again. Closing a terminal window stops the session cleanly. Other harnesses keep their logins in the profile directory itself. Deleting that profile also removes its scoped Keychain entry, leaving the default login alone.
 
 Existing supported file-based logins and Claude's macOS Keychain login can be imported automatically. For Codex logins stored only in an OS credential store, use **Sign in** to create an isolated login or import an exported native credential file. Antigravity imports accept its account token file; shared OS-keyring logins require a separate sign-in. Provider credential formats may evolve; the [integration notes](docs/ARCHITECTURE.md) record the contracts used here.
 
