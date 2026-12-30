@@ -192,6 +192,7 @@ namespace Kameo.Desktop
             bar.Add(NativeMenus.Submenu("File",
                 NativeMenus.Item("Add Profile...", () => _ = EditAsync(null, CancellationToken.None), Avalonia.Input.Key.N),
                 NativeMenus.Item("Choose Launch Directory...", () => _ = ChooseDirectoryAsync(CancellationToken.None)),
+                PrivateSignInItem(),
                 new NativeMenuItemSeparator(), NativeMenus.Item("Close Window", Close, Avalonia.Input.Key.W)));
             bar.Add(NativeMenus.Edit(this));
             NativeMenu harnesses = new NativeMenu();
@@ -215,6 +216,18 @@ namespace Kameo.Desktop
             // macOS shows About in the application menu, so Help leaves it out there, as in Xeno and Armada Harbor.
             bar.Add(HelpMenu.Create(OpenLink, _Store.Root, OperatingSystem.IsMacOS() ? null : ShowAbout));
             NativeMenu.SetMenu(this, bar);
+        }
+
+        private NativeMenuItem PrivateSignInItem()
+        {
+            NativeMenuItem item = new NativeMenuItem("Sign In with a Private Window") { ToggleType = MenuItemToggleType.CheckBox, IsChecked = PrivateBrowser.IsEnabled(_Store) };
+            item.Click += (_, _) => RunAction(() =>
+            {
+                bool enabled = !PrivateBrowser.IsEnabled(_Store);
+                PrivateBrowser.SetEnabled(_Store, enabled);
+                item.IsChecked = enabled;
+            });
+            return item;
         }
 
         private void RefreshProfileMenus(IReadOnlyList<Profile> profiles)

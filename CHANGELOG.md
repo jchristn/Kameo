@@ -6,12 +6,16 @@ All notable changes to Kameo are recorded here. Versions follow [Semantic Versio
 
 ## [1.0.1] - 2026-12-30
 
-Claude Code sign-in works again when the saved login has expired.
+Claude Code sign-in works again when the saved login has expired, and sign-in pages open in a private browser window.
 
 - macOS: **Sign in** and `kameo login` no longer fail with "Unable to synchronize this profile with macOS Keychain" before Claude's sign-in opens. Kameo tried to restore the expired login first; a sign-in now skips that step, so there is no need to delete the profile.
 - macOS: Claude logins larger than about 1,950 bytes, typical with several MCP servers signed in, are saved to the Keychain whole. macOS's `security -i` splits long lines, which failed the write and left a truncated Keychain entry at launch, during usage checks, and when renewing a login. Logins that fit still go through standard input; larger ones are passed to `/usr/bin/security` as an argument, as Claude Code does.
 - Keychain write errors include the exit code and no longer assume that the Keychain is locked.
 - Desktop: signing in again clears "This sign-in can no longer be renewed" and "Claude no longer accepts this sign-in" within a few seconds. Kameo kept showing the previous result for up to 15 minutes when the profile already had a saved login. A replaced Claude Code or Codex login is now checked again whatever its last result, so the account and sign-in warnings are current too; Antigravity is checked again only after a failed result.
+- **Sign in** and `kameo login` open Claude Code and Codex sign-in pages in a private browser window, so an account your browser already uses is not picked by mistake. Claude's page is given the profile's email address; Codex has no such option and asks which account to use. Kameo uses your default browser when it is Chrome, Edge, Brave, Firefox, Vivaldi or Chromium, otherwise another of those that is installed, and an ordinary window when there is none (Safari cannot be asked for a private window). A private window does not remember you, so you sign in to the provider each time.
+- Desktop: **File > Sign In with a Private Window** turns this off. In a terminal, use `kameo login ID --normal-window` for one sign-in.
+- Codex private sign-in runs through the profile's own `codex app-server`, which receives and saves the login. An older Codex without it, or extra arguments such as `--device-auth`, runs `codex login` as before.
+- `kameo login` prints the account to sign in as when the profile is named with an email address.
 
 ## [1.0.0] - 2026-12-19
 

@@ -134,6 +134,22 @@ namespace Test.Harness
                     Console.Out.WriteLine("{\"id\":1,\"result\":{\"userAgent\":\"synthetic\",\"codexHome\":" + JsonValue.Create(home).ToJsonString() + "}}");
                     Console.Out.Flush();
                 }
+                else if (method == "account/login/start")
+                {
+                    if (mode == "old") Console.Out.WriteLine("{\"id\":2,\"error\":{\"code\":-32601,\"message\":\"unknown method\"}}");
+                    else
+                    {
+                        Console.Out.WriteLine("{\"id\":2,\"result\":{\"type\":\"chatgpt\",\"loginId\":\"synthetic-login\",\"authUrl\":\"https://auth.example.test/authorize?state=synthetic\"}}");
+                        Console.Out.Flush();
+                        // Stands in for the browser returning to Codex's local callback.
+                        string opened = Path.Combine(home, "fixture-opened.txt");
+                        while (!File.Exists(opened)) await Task.Delay(25, cancellationToken).ConfigureAwait(false);
+                        Console.Out.WriteLine("{\"method\":\"account/login/completed\",\"params\":{\"loginId\":\"another\",\"success\":false}}");
+                        if (mode == "ok") await WriteCredentialAsync(args, "synthetic-signed-in", cancellationToken).ConfigureAwait(false);
+                        Console.Out.WriteLine("{\"method\":\"account/login/completed\",\"params\":{\"loginId\":\"synthetic-login\",\"success\":" + (mode == "ok" ? "true" : "false") + ",\"error\":null}}");
+                    }
+                    Console.Out.Flush();
+                }
                 else if (method == "account/rateLimits/read")
                 {
                     JsonObject capture = new JsonObject

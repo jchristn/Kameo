@@ -43,6 +43,12 @@ namespace Kameo.Cli
 
         private static async Task<int> ExecuteAsync(string[] args, CancellationToken cancellationToken)
         {
+            if (args.Length == 1 && Environment.GetEnvironmentVariable(PrivateBrowser.HelperVariable) == "1" && args[0].Contains("://", StringComparison.Ordinal))
+            {
+                // Claude Code runs this command as its browser during a sign-in.
+                await PrivateBrowser.OpenAsync(args[0], cancellationToken).ConfigureAwait(false);
+                return 0;
+            }
             if (args.Length == 0 || args[0] is "help" or "--help" or "-h") { Help(); return 0; }
             if (args[0] == "--version") { Console.WriteLine(ProductInfo.Name + " " + ProductInfo.Version); return 0; }
             string? root = null;
@@ -104,7 +110,15 @@ namespace Kameo.Cli
             Profile profile = store.Get(id);
             bool claude = profile.Harness == HarnessKind.Claude && profile.Kind == CredentialKind.Native;
             ClaudeAccount? before = claude ? await ClaudeAccount.ReadAsync(store.ProfileDirectory(id), cancellationToken).ConfigureAwait(false) : null;
-            int exitCode = await new LaunchService(store).RunAsync(id, arguments, true, cancellationToken).ConfigureAwait(false);
+            bool ordinaryWindow = arguments.Length > 0 && arguments[0] == "--normal-window";
+            if (ordinaryWindow) arguments = Tail(arguments, 1);
+            bool privateWindow = !ordinaryWindow && PrivateBrowser.IsEnabled(store) && PrivateBrowser.IsAvailable();
+            if (profile.Kind == CredentialKind.Native && profile.Harness != HarnessKind.Mux && profile.Name.Contains('@', StringComparison.Ordinal))
+                Console.Error.WriteLine("Kameo: Sign in as " + profile.Name + ".");
+            if (privateWindow && profile.Harness == HarnessKind.Antigravity)
+                Console.Error.WriteLine("Kameo: Open Antigravity's sign-in address in a private browser window to avoid an account the browser already uses.");
+            LaunchService launcher = new LaunchService(store) { PrivateSignIn = privateWindow };
+            int exitCode = await launcher.RunAsync(id, arguments, true, cancellationToken).ConfigureAwait(false);
             if (before == null) return exitCode;
             ClaudeAccount after = await ClaudeAccount.ReadAsync(store.ProfileDirectory(id), cancellationToken).ConfigureAwait(false);
             if (ClaudeAccount.AreDifferent(before, after))
@@ -227,6 +241,7 @@ namespace Kameo.Cli
               import ID FILE                           Import native credential JSON
               import-current ID                        Import an existing local login
               login ID [-- --device-auth]               Native login (Mux: setup)
+                [--normal-window]                      Do not use a private browser window
               mux-config ID ADAPTER URL MODEL          Configure a Mux API-key endpoint
               usage [claude|codex|antigravity|ID] [--offline] [--json]
                                                        Show plan limits for native logins

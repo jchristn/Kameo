@@ -496,6 +496,19 @@ namespace Test.Desktop
                     Click(Button(window, "Delete")); Check(store.List().Count == 1, "Deletion happened before confirmation.");
                     Click(Button(window.OwnedWindows.Single(), "Cancel")); Check(store.List().Count == 1, "Cancel deleted the profile.");
                 });
+                Add("PrivateSignInTogglePersists", (window, store) =>
+                {
+                    NativeMenuItem Toggle(MainWindow owner) => NativeMenu.GetMenu(owner)!.Items.OfType<NativeMenuItem>().Single(item => item.Header == "File").Menu!
+                        .Items.OfType<NativeMenuItem>().Single(item => item.Header == "Sign In with a Private Window");
+                    Check(Toggle(window).IsChecked && PrivateBrowser.IsEnabled(store), "Private sign-in should start on.");
+                    Click(Toggle(window));
+                    Check(!Toggle(window).IsChecked && !PrivateBrowser.IsEnabled(store), "Turning off private sign-in was not saved.");
+                    MainWindow reopened = new MainWindow(store, () => { }, () => { });
+                    Check(!Toggle(reopened).IsChecked, "The private sign-in choice was not restored.");
+                    Click(Toggle(reopened));
+                    Check(PrivateBrowser.IsEnabled(store), "Private sign-in could not be turned back on.");
+                    reopened.Close();
+                });
                 Add("AppearancePreferencePersists", (window, store) =>
                 {
                     Click(Button(window, "Appearance..."));

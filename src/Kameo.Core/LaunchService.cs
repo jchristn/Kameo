@@ -42,6 +42,18 @@ namespace Kameo.Core
             _Keychain = keychain;
         }
 
+        /// <summary>
+        /// Whether a sign-in opens the provider's page in a private browser window. Applies to Claude Code, and to Codex
+        /// without extra arguments. Requires the current process to be the Kameo CLI, which Claude Code runs as its browser.
+        /// </summary>
+        public bool PrivateSignIn { get; init; }
+
+        /// <summary>The command Claude Code runs to open its sign-in page.</summary>
+        internal string? BrowserCommand { get; init; } = Environment.ProcessPath;
+
+        /// <summary>Opens a sign-in page that Kameo received itself.</summary>
+        internal Func<string, CancellationToken, Task> OpenSignInPage { get; init; } = PrivateBrowser.OpenAsync;
+
         /// <summary>Prepares a child environment. Call under the profile lease before starting the process.</summary>
         /// <exception cref="ArgumentException">Arguments attempt to override profile isolation.</exception>
         public LaunchPlan Prepare(Profile profile, IReadOnlyList<string> arguments, bool login = false, string? workingDirectory = null)
@@ -77,6 +89,12 @@ namespace Kameo.Core
                             && string.Equals(address.Address, profile.Name, StringComparison.Ordinal))
                         {
                             start.ArgumentList.Add("--email"); start.ArgumentList.Add(profile.Name);
+                        }
+                        // "dotnet kameo.dll" has no command of its own to hand over.
+                        if (PrivateSignIn && BrowserCommand != null && Path.GetFileNameWithoutExtension(BrowserCommand) != "dotnet")
+                        {
+                            start.Environment["BROWSER"] = BrowserCommand;
+                            start.Environment[PrivateBrowser.HelperVariable] = "1";
                         }
                     }
                     break;
@@ -132,6 +150,15 @@ namespace Kameo.Core
             // cleared or older, so a refreshed login survives a session that ended without saving it. A sign-in never
             // restores the saved login: it is about to be replaced, and a failed restore must not block signing in.
             if (bridge != null) await MacCredentialBridge.SynchronizeAsync(_Store.ProfileDirectory(id), !login, bridge, cancellationToken).ConfigureAwait(false);
+            if (login && PrivateSignIn && profile.Harness == HarnessKind.Codex && arguments.Count == 0)
+            {
+                // Run from the profile directory so a project's local Codex configuration is not loaded.
+                LaunchPlan server = Prepare(profile, new[] { "app-server" }, false, _Store.ProfileDirectory(id));
+                ProcessStartInfo serverStart = await ExecutableResolver.ResolveAsync(server.StartInfo, cancellationToken).ConfigureAwait(false);
+                preparation.Dispose();
+                int? signedIn = await CodexSignIn.RunAsync(serverStart, OpenSignInPage, Console.Out, cancellationToken).ConfigureAwait(false);
+                if (signedIn != null) return signedIn.Value;
+            }
             using Process process = new Process { StartInfo = resolved };
             cancellationToken.ThrowIfCancellationRequested();
             process.Start();
